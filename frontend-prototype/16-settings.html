@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cài đặt hệ thống — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    body { background:#f1f5f9; }
+    .tab-btn { transition: all .15s; }
+    .tab-btn.active {
+      background: #1e3a5f;
+      color: #fff;
+    }
+    .tab-btn:not(.active):hover { background: #e2e8f0; }
+    .section-card {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e3a5f;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      border-bottom: 2px solid #f1f5f9;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #374151;
+      margin-bottom: 5px;
+    }
+    .form-hint { font-size: 11px; color: #9ca3af; margin-top: 3px; }
+    .form-input {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: #1f2937;
+      transition: border-color .15s, box-shadow .15s;
+      outline: none;
+    }
+    .form-input:focus {
+      border-color: #c9a84c;
+      box-shadow: 0 0 0 3px rgba(201,168,76,.15);
+    }
+    .form-select {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: #1f2937;
+      background: #fff;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .form-select:focus { border-color: #c9a84c; box-shadow: 0 0 0 3px rgba(201,168,76,.15); }
+    .star-btn {
+      width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 50%; border: 1px solid #d1d5db;
+      cursor: pointer; font-size: 16px;
+      transition: all .15s;
+    }
+    .star-btn.active { background: rgba(201,168,76,.15); border-color: #c9a84c; }
+    .toggle-switch {
+      position: relative; width: 40px; height: 22px;
+      display: inline-block;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; inset: 0;
+      background: #cbd5e1; border-radius: 22px;
+      cursor: pointer; transition: .2s;
+    }
+    .toggle-slider:before {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; top: 3px;
+      background: #fff; border-radius: 50%;
+      transition: .2s;
+    }
+    input:checked + .toggle-slider { background: #1e3a5f; }
+    input:checked + .toggle-slider:before { transform: translateX(18px); }
+    .color-swatch {
+      width: 28px; height: 28px; border-radius: 6px;
+      display: inline-block; cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color .15s;
+    }
+    .color-swatch.active { border-color: #1e3a5f; }
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #16a34a; color: #fff;
+      border-radius: 10px; padding: 12px 20px;
+      font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.15);
+      transform: translateY(80px); opacity: 0;
+      transition: all .3s cubic-bezier(.34,1.56,.64,1);
+      pointer-events: none; z-index: 999;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="w-56 flex-shrink-0 flex flex-col min-h-screen"
+         style="background:#1e3a5f;"></aside>
+
+  <!-- Main -->
+  <main class="flex-1 flex flex-col min-h-screen overflow-auto">
+
+    <!-- Top bar -->
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div>
+        <h1 class="text-lg font-bold text-gray-800">Cài đặt hệ thống</h1>
+        <p class="text-xs text-gray-400 mt-0.5">Cấu hình thông tin và chính sách khách sạn</p>
+      </div>
+      <button onclick="saveAll()" id="btn-save"
+        class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all"
+        style="background:#1e3a5f;">
+        <i class="fa-solid fa-floppy-disk"></i>
+        <span id="save-label">Lưu thay đổi</span>
+      </button>
+    </header>
+
+    <div class="flex-1 p-6">
+      <div class="max-w-4xl mx-auto">
+
+        <!-- Tabs -->
+        <div class="flex gap-1 bg-white border border-gray-200 rounded-xl p-1 mb-6 w-fit">
+          <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium" onclick="switchTab('info', this)">
+            <i class="fa-solid fa-hotel mr-1.5"></i>Thông tin khách sạn
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-600" onclick="switchTab('policy', this)">
+            <i class="fa-solid fa-clipboard-list mr-1.5"></i>Chính sách
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-600" onclick="switchTab('system', this)">
+            <i class="fa-solid fa-gear mr-1.5"></i>Cấu hình hệ thống
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-600" onclick="switchTab('invoice', this)">
+            <i class="fa-solid fa-file-invoice mr-1.5"></i>Hóa đơn & Thuế
+          </button>
+        </div>
+
+        <!-- ── Tab: Thông tin khách sạn ── -->
+        <div id="tab-info">
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-circle-info mr-2"></i>Thông tin cơ bản</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+
+              <div class="col-span-2">
+                <label class="form-label">Tên khách sạn <span class="text-red-500">*</span></label>
+                <input class="form-input" id="hotel-name" value="Khách sạn Bông Sen Vàng" />
+              </div>
+
+              <div>
+                <label class="form-label">Tên thương hiệu (viết tắt)</label>
+                <input class="form-input" id="hotel-brand" value="BSV Hotel" />
+                <p class="form-hint">Hiển thị trên hóa đơn và báo cáo</p>
+              </div>
+
+              <div>
+                <label class="form-label">Hạng sao</label>
+                <div class="flex items-center gap-2 mt-1">
+                  <div id="stars-row" class="flex gap-1">
+                    <!-- rendered by JS -->
+                  </div>
+                  <span id="stars-label" class="text-sm text-gray-500 ml-2"></span>
+                </div>
+              </div>
+
+              <div class="col-span-2">
+                <label class="form-label">Địa chỉ <span class="text-red-500">*</span></label>
+                <input class="form-input" id="hotel-addr" value="123 Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM" />
+              </div>
+
+              <div>
+                <label class="form-label">Số điện thoại <span class="text-red-500">*</span></label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400 text-xs pointer-events-none">
+                    <i class="fa-solid fa-phone"></i>
+                  </span>
+                  <input class="form-input" style="padding-left:32px;" id="hotel-phone" value="028 3822 1234" />
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label">Email liên hệ</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400 text-xs pointer-events-none">
+                    <i class="fa-regular fa-envelope"></i>
+                  </span>
+                  <input class="form-input" style="padding-left:32px;" id="hotel-email" type="email" value="contact@bsvhotel.vn" />
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label">Website</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400 text-xs pointer-events-none">
+                    <i class="fa-solid fa-globe"></i>
+                  </span>
+                  <input class="form-input" style="padding-left:32px;" id="hotel-web" value="https://bsvhotel.vn" />
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label">Mã số thuế (MST)</label>
+                <input class="form-input" id="hotel-tax-code" value="0312345678" />
+              </div>
+
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-bed mr-2"></i>Quy mô khách sạn</div>
+            <div class="grid grid-cols-3 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Tổng số phòng</label>
+                <input class="form-input" id="total-rooms" type="number" min="1" value="30" />
+              </div>
+              <div>
+                <label class="form-label">Số tầng</label>
+                <input class="form-input" id="total-floors" type="number" min="1" value="8" />
+              </div>
+              <div>
+                <label class="form-label">Năm thành lập</label>
+                <input class="form-input" id="founded-year" type="number" min="1900" max="2030" value="2018" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Màu chủ đạo -->
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-palette mr-2"></i>Màu thương hiệu</div>
+            <div class="flex items-center gap-6">
+              <div>
+                <label class="form-label mb-2">Màu chủ đạo</label>
+                <div class="flex gap-2" id="color-primary">
+                  <div class="color-swatch active" style="background:#1e3a5f;" data-color="#1e3a5f" onclick="selectColor('primary',this)"></div>
+                  <div class="color-swatch" style="background:#7c3aed;" data-color="#7c3aed" onclick="selectColor('primary',this)"></div>
+                  <div class="color-swatch" style="background:#0f766e;" data-color="#0f766e" onclick="selectColor('primary',this)"></div>
+                  <div class="color-swatch" style="background:#b91c1c;" data-color="#b91c1c" onclick="selectColor('primary',this)"></div>
+                  <div class="color-swatch" style="background:#374151;" data-color="#374151" onclick="selectColor('primary',this)"></div>
+                  <input type="color" id="color-primary-custom" value="#1e3a5f" class="w-7 h-7 rounded cursor-pointer border border-gray-200" title="Màu tùy chỉnh" />
+                </div>
+              </div>
+              <div>
+                <label class="form-label mb-2">Màu nhấn (accent)</label>
+                <div class="flex gap-2" id="color-accent">
+                  <div class="color-swatch active" style="background:#c9a84c;" data-color="#c9a84c" onclick="selectColor('accent',this)"></div>
+                  <div class="color-swatch" style="background:#f59e0b;" data-color="#f59e0b" onclick="selectColor('accent',this)"></div>
+                  <div class="color-swatch" style="background:#10b981;" data-color="#10b981" onclick="selectColor('accent',this)"></div>
+                  <div class="color-swatch" style="background:#3b82f6;" data-color="#3b82f6" onclick="selectColor('accent',this)"></div>
+                  <div class="color-swatch" style="background:#ec4899;" data-color="#ec4899" onclick="selectColor('accent',this)"></div>
+                  <input type="color" id="color-accent-custom" value="#c9a84c" class="w-7 h-7 rounded cursor-pointer border border-gray-200" title="Màu tùy chỉnh" />
+                </div>
+              </div>
+            </div>
+            <p class="form-hint mt-3">Màu được áp dụng cho sidebar và các nút chính trong hệ thống.</p>
+          </div>
+
+        </div><!-- /tab-info -->
+
+        <!-- ── Tab: Chính sách ── -->
+        <div id="tab-policy" style="display:none;">
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-clock mr-2"></i>Giờ nhận/trả phòng</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Giờ nhận phòng tiêu chuẩn (Check-in)</label>
+                <input class="form-input" id="checkin-time" type="time" value="14:00" />
+                <p class="form-hint">Khách chỉ được nhận phòng từ giờ này trở đi nếu không có yêu cầu early check-in</p>
+              </div>
+              <div>
+                <label class="form-label">Giờ trả phòng tiêu chuẩn (Check-out)</label>
+                <input class="form-input" id="checkout-time" type="time" value="12:00" />
+                <p class="form-hint">Sau giờ này sẽ tính phí late check-out nếu áp dụng</p>
+              </div>
+              <div>
+                <label class="form-label">Phụ thu nhận phòng sớm (Early check-in)</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="early-fee" type="number" min="0" value="200000" style="max-width:160px;" />
+                  <span class="text-sm text-gray-500">VND / lần</span>
+                  <label class="toggle-switch ml-3" title="Bật/tắt thu phí early check-in">
+                    <input type="checkbox" id="early-fee-enabled" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Phụ thu trả phòng muộn (Late check-out)</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="late-fee" type="number" min="0" value="200000" style="max-width:160px;" />
+                  <span class="text-sm text-gray-500">VND / lần</span>
+                  <label class="toggle-switch ml-3">
+                    <input type="checkbox" id="late-fee-enabled" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-ban mr-2"></i>Chính sách hủy đặt phòng</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Hủy miễn phí trước (giờ)</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="cancel-hours" type="number" min="0" value="24" style="max-width:120px;" />
+                  <span class="text-sm text-gray-500">giờ trước giờ check-in</span>
+                </div>
+                <p class="form-hint">Hủy trước 24 giờ → hoàn tiền 100%</p>
+              </div>
+              <div>
+                <label class="form-label">Phí hủy muộn</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="cancel-fee-pct" type="number" min="0" max="100" value="50" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">% tiền phòng đêm đầu</span>
+                </div>
+                <p class="form-hint">Hủy trong vòng 24 giờ → phạt 50%</p>
+              </div>
+              <div>
+                <label class="form-label">Chính sách no-show</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="noshow-fee-pct" type="number" min="0" max="100" value="100" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">% tiền phòng đêm đầu</span>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Tự động hủy booking no-show sau</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="noshow-hours" type="number" min="1" value="6" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">giờ sau giờ check-in dự kiến</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-shield-halved mr-2"></i>Chính sách đặt cọc</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Yêu cầu đặt cọc</label>
+                <div class="flex items-center gap-3">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="deposit-required" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                  <span class="text-sm text-gray-600">Bắt buộc đặt cọc khi booking</span>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Tỉ lệ đặt cọc tối thiểu</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="deposit-pct" type="number" min="0" max="100" value="30" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">% tổng tiền phòng</span>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Thời hạn thanh toán đặt cọc</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="deposit-deadline-hrs" type="number" min="1" value="24" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">giờ sau khi đặt phòng</span>
+                </div>
+                <p class="form-hint">Quá hạn không đặt cọc → tự động hủy booking</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-child mr-2"></i>Chính sách trẻ em & thú cưng</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Trẻ em miễn phí (dưới tuổi)</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="children-free-age" type="number" min="0" max="18" value="6" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">tuổi</span>
+                </div>
+                <p class="form-hint">Trẻ dưới 6 tuổi không tính phí khi ở chung giường với bố mẹ</p>
+              </div>
+              <div>
+                <label class="form-label">Cho phép thú cưng</label>
+                <div class="flex items-center gap-3">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="pet-allowed" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                  <span class="text-sm text-gray-600">Không cho phép</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /tab-policy -->
+
+        <!-- ── Tab: Cấu hình hệ thống ── -->
+        <div id="tab-system" style="display:none;">
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-earth-asia mr-2"></i>Địa phương hóa</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Ngôn ngữ giao diện</label>
+                <select class="form-select" id="sys-lang">
+                  <option value="vi" selected>Tiếng Việt</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Múi giờ</label>
+                <select class="form-select" id="sys-timezone">
+                  <option value="Asia/Ho_Chi_Minh" selected>Asia/Ho_Chi_Minh (UTC+7)</option>
+                  <option value="Asia/Bangkok">Asia/Bangkok (UTC+7)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (UTC+8)</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Đơn vị tiền tệ</label>
+                <select class="form-select" id="sys-currency">
+                  <option value="VND" selected>VND — Việt Nam Đồng</option>
+                  <option value="USD">USD — US Dollar</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Định dạng ngày tháng</label>
+                <select class="form-select" id="sys-date-fmt">
+                  <option value="DD/MM/YYYY" selected>DD/MM/YYYY</option>
+                  <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                  <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-bell mr-2"></i>Thông báo hệ thống</div>
+            <div class="space-y-4">
+              <div class="flex items-center justify-between p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                <div>
+                  <div class="text-sm font-medium text-gray-700">Cảnh báo check-out trễ</div>
+                  <div class="text-xs text-gray-400">Thông báo khi khách chưa check-out quá 30 phút</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                <div>
+                  <div class="text-sm font-medium text-gray-700">Cảnh báo phòng dọn lâu</div>
+                  <div class="text-xs text-gray-400">Thông báo khi phòng dọn vệ sinh quá 90 phút</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                <div>
+                  <div class="text-sm font-medium text-gray-700">Nhắc nhở công nợ quá hạn</div>
+                  <div class="text-xs text-gray-400">Thông báo mỗi sáng 8:00 nếu có công nợ quá hạn</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                <div>
+                  <div class="text-sm font-medium text-gray-700">Thông báo no-show</div>
+                  <div class="text-xs text-gray-400">Cảnh báo booking chưa check-in sau giờ dự kiến</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                <div>
+                  <div class="text-sm font-medium text-gray-700">Gửi email báo cáo cuối ngày</div>
+                  <div class="text-xs text-gray-400">Tự động gửi email tổng kết cho Quản lý lúc 23:00</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-database mr-2"></i>Dữ liệu & Bảo mật</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Tự động đăng xuất sau (phút không hoạt động)</label>
+                <input class="form-input" id="session-timeout" type="number" min="5" max="480" value="60" />
+              </div>
+              <div>
+                <label class="form-label">Lưu lịch sử hoạt động (ngày)</label>
+                <input class="form-input" id="audit-retention" type="number" min="30" value="365" />
+                <p class="form-hint">Tối thiểu 90 ngày theo quy định</p>
+              </div>
+              <div>
+                <label class="form-label">Yêu cầu mật khẩu mạnh</label>
+                <div class="flex items-center gap-3">
+                  <label class="toggle-switch">
+                    <input type="checkbox" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                  <span class="text-xs text-gray-500">Tối thiểu 8 ký tự, có chữ hoa và số</span>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Xác thực 2 bước (2FA)</label>
+                <div class="flex items-center gap-3">
+                  <label class="toggle-switch">
+                    <input type="checkbox" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                  <span class="text-xs text-gray-500">Bắt buộc với tài khoản ADMIN/MANAGER</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /tab-system -->
+
+        <!-- ── Tab: Hóa đơn & Thuế ── -->
+        <div id="tab-invoice" style="display:none;">
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-receipt mr-2"></i>Cấu hình hóa đơn</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Tiền tố số hóa đơn</label>
+                <input class="form-input" id="inv-prefix" value="INV" style="max-width:120px;display:inline;" />
+                <span class="text-sm text-gray-500 ml-2">→ INV-2026-00001</span>
+                <p class="form-hint mt-1">Không thay đổi tiền tố sau khi đã có hóa đơn</p>
+              </div>
+              <div>
+                <label class="form-label">Tự động đánh số lại mỗi năm</label>
+                <div class="flex items-center gap-3 mt-1">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="inv-reset-yearly" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                  <span class="text-sm text-gray-500">Reset về 00001 vào ngày 01/01</span>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Ghi chú mặc định trên hóa đơn</label>
+                <textarea class="form-input" id="inv-footer" rows="2"
+                  style="resize:vertical;">Cảm ơn quý khách đã lưu trú tại khách sạn. Hóa đơn này có giá trị thanh toán trong vòng 30 ngày.</textarea>
+              </div>
+              <div>
+                <label class="form-label">In logo trên hóa đơn</label>
+                <div class="flex items-center gap-3 mt-1">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="inv-logo" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><i class="fa-solid fa-percent mr-2"></i>Cấu hình thuế</div>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="form-label">Thuế VAT tiền phòng</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="vat-room" type="number" min="0" max="100" value="10" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">%</span>
+                  <label class="toggle-switch ml-3">
+                    <input type="checkbox" id="vat-room-enabled" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <p class="form-hint">Theo Luật Thuế GTGT hiện hành</p>
+              </div>
+              <div>
+                <label class="form-label">Thuế VAT dịch vụ khác</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="vat-service" type="number" min="0" max="100" value="10" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">%</span>
+                  <label class="toggle-switch ml-3">
+                    <input type="checkbox" id="vat-service-enabled" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Phí dịch vụ (Service charge)</label>
+                <div class="flex gap-2 items-center">
+                  <input class="form-input" id="service-charge" type="number" min="0" max="100" value="5" style="max-width:100px;" />
+                  <span class="text-sm text-gray-500">%</span>
+                  <label class="toggle-switch ml-3">
+                    <input type="checkbox" id="sc-enabled" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <p class="form-hint">Thêm vào trước khi tính VAT nếu bật</p>
+              </div>
+              <div>
+                <label class="form-label">Phương thức hiển thị giá</label>
+                <select class="form-select" id="price-display">
+                  <option value="exclusive" selected>Giá chưa bao gồm thuế (exclusive)</option>
+                  <option value="inclusive">Giá đã bao gồm thuế (inclusive)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Tax preview -->
+            <div class="mt-5 p-4 rounded-xl" style="background:#f8fafc;border:1px solid #e2e8f0;">
+              <div class="text-xs font-semibold text-gray-500 mb-3 uppercase tracking-wide">Ví dụ tính tiền phòng 1.000.000 VND</div>
+              <div class="space-y-1 text-sm" id="tax-preview">
+                <!-- rendered by JS -->
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /tab-invoice -->
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span>Đã lưu cài đặt thành công!</span>
+  </div>
+
+  <script src="shared/nav.js"></script>
+  <script>
+    window.ACTIVE_PAGE = 'settings';
+
+    // ── Tab switching ──────────────────────────────────────────
+    const TABS = ['info', 'policy', 'system', 'invoice'];
+    function switchTab(tab, btn) {
+      TABS.forEach(t => {
+        document.getElementById('tab-' + t).style.display = (t === tab) ? 'block' : 'none';
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    // ── Star rating ────────────────────────────────────────────
+    let selectedStars = 4;
+    function renderStars() {
+      const row = document.getElementById('stars-row');
+      const labels = ['', '1 sao', '2 sao', '3 sao', '4 sao', '5 sao'];
+      row.innerHTML = [1,2,3,4,5].map(n => `
+        <div class="star-btn ${n <= selectedStars ? 'active' : ''}"
+             onclick="selectStars(${n})" title="${labels[n]}">
+          <i class="fa-${n <= selectedStars ? 'solid' : 'regular'} fa-star"
+             style="color:${n <= selectedStars ? '#c9a84c' : '#d1d5db'};font-size:14px;"></i>
+        </div>
+      `).join('');
+      document.getElementById('stars-label').textContent = labels[selectedStars];
+    }
+    function selectStars(n) {
+      selectedStars = n;
+      renderStars();
+    }
+
+    // ── Color swatches ─────────────────────────────────────────
+    function selectColor(type, el) {
+      document.querySelectorAll(`#color-${type} .color-swatch`).forEach(s => s.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    // ── Tax preview ────────────────────────────────────────────
+    function renderTaxPreview() {
+      const base  = 1000000;
+      const vatR  = parseFloat(document.getElementById('vat-room')?.value || 10) / 100;
+      const scR   = parseFloat(document.getElementById('service-charge')?.value || 5) / 100;
+      const scOn  = document.getElementById('sc-enabled')?.checked;
+      const vatOn = document.getElementById('vat-room-enabled')?.checked;
+
+      const sc  = scOn  ? base * scR  : 0;
+      const vat = vatOn ? (base + sc) * vatR : 0;
+      const total = base + sc + vat;
+
+      const fmt = n => n.toLocaleString('vi-VN') + ' đ';
+      document.getElementById('tax-preview').innerHTML = `
+        <div class="flex justify-between text-gray-600"><span>Tiền phòng</span><span>${fmt(base)}</span></div>
+        ${scOn  ? `<div class="flex justify-between text-gray-600"><span>Phí dịch vụ (${(scR*100).toFixed(0)}%)</span><span>+ ${fmt(sc)}</span></div>` : ''}
+        ${vatOn ? `<div class="flex justify-between text-gray-600"><span>Thuế VAT (${(vatR*100).toFixed(0)}%)</span><span>+ ${fmt(vat)}</span></div>` : ''}
+        <div class="flex justify-between font-bold text-gray-800 border-t border-gray-200 pt-1 mt-1">
+          <span>Tổng cộng</span><span style="color:#1e3a5f;">${fmt(total)}</span>
+        </div>
+      `;
+    }
+    ['vat-room','service-charge'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', renderTaxPreview);
+    });
+    ['vat-room-enabled','sc-enabled'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', renderTaxPreview);
+    });
+
+    // ── Save ───────────────────────────────────────────────────
+    function saveAll() {
+      const btn = document.getElementById('btn-save');
+      const lbl = document.getElementById('save-label');
+      btn.disabled = true;
+      lbl.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang lưu...';
+      setTimeout(() => {
+        btn.disabled = false;
+        lbl.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Lưu thay đổi';
+        const toast = document.getElementById('toast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+      }, 800);
+    }
+
+    // ── Init ───────────────────────────────────────────────────
+    renderStars();
+    renderTaxPreview();
+  </script>
+</body>
+</html>

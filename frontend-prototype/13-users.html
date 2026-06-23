@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý người dùng — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    /* ── Page-specific ── */
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0,0,0,.25);
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: slideUp .25s ease;
+    }
+    .modal-close {
+      width: 32px; height: 32px;
+      border: 1px solid #e2e8f0; border-radius: 8px;
+      background: #f8fafc; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: #64748b; font-size: 13px;
+      flex-shrink: 0;
+      transition: background .15s;
+    }
+    .modal-close:hover { background: #fee2e2; color: #dc2626; }
+    .modal-title {
+      font-size: 15px; font-weight: 700; color: #0f172a;
+      display: flex; align-items: center; gap: 8px; margin: 0;
+    }
+    .btn-outline {
+      background: #fff; color: #374151;
+      border: 1px solid #d1d5db;
+    }
+    .btn-outline:hover { background: #f8fafc; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    /* ── Status / Role tab filters ── */
+    .tab-filter {
+      padding: 6px 14px; font-size: 12px; font-weight: 600;
+      border: 1px solid #e2e8f0; border-radius: 9999px;
+      background: #fff; cursor: pointer; transition: all .15s; color: #64748b;
+    }
+    .tab-filter:hover { border-color: #94a3b8; }
+    .tab-filter.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    /* ── Avatar initials ── */
+    .user-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+
+    /* ── Action icon buttons ── */
+    .icon-btn {
+      width: 30px; height: 30px;
+      border: 1px solid #e2e8f0; border-radius: 7px;
+      background: #fff; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; color: #64748b;
+      transition: all .15s; text-decoration: none;
+    }
+    .icon-btn:hover { border-color: #94a3b8; background: #f8fafc; }
+    .icon-btn.danger:hover  { border-color: #fca5a5; background: #fee2e2; color: #dc2626; }
+    .icon-btn.warning:hover { border-color: #fcd34d; background: #fffbeb; color: #d97706; }
+    .icon-btn.success:hover { border-color: #86efac; background: #f0fdf4; color: #16a34a; }
+    .icon-btn.primary:hover { border-color: #93c5fd; background: #eff6ff; color: #2563eb; }
+
+    /* ── Generated password display ── */
+    .pwd-display {
+      font-family: monospace; font-size: 15px; letter-spacing: .05em;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      border-radius: 8px; padding: 10px 14px;
+      color: #1e293b; flex: 1;
+    }
+
+    /* ── Info note box ── */
+    .note-box {
+      background: #fffbeb; border: 1px solid #fcd34d;
+      border-radius: 8px; padding: 10px 14px;
+      font-size: 12px; color: #92400e;
+      display: flex; gap: 8px; align-items: flex-start;
+    }
+
+    /* ── Stats row top-border accent ── */
+    .stat-accent { border-top: 3px solid; }
+    .stat-accent.navy   { border-color: var(--navy); }
+    .stat-accent.green  { border-color: #22c55e; }
+    .stat-accent.gray   { border-color: #94a3b8; }
+    .stat-accent.red    { border-color: #ef4444; }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = 'users';</script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+
+  <div class="main-area">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-users-gear" style="color:var(--navy);font-size:18px;"></i>
+        <span style="font-weight:600;font-size:16px;color:var(--navy);">Quản lý người dùng</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" onclick="openAddModal()" style="font-size:13px;">
+          <i class="fa-solid fa-user-plus"></i> Thêm người dùng
+        </button>
+      </div>
+    </div>
+
+    <!-- Page content -->
+    <div class="page-content" style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Stats row -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+        <div class="stat-card stat-accent navy">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div class="stat-icon" style="background:rgba(30,58,95,.1);">
+              <i class="fa-solid fa-users" style="color:var(--navy);"></i>
+            </div>
+          </div>
+          <div class="stat-value" id="statTotal">7</div>
+          <div class="stat-label">Tổng người dùng</div>
+        </div>
+        <div class="stat-card stat-accent green">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div class="stat-icon" style="background:#dcfce7;">
+              <i class="fa-solid fa-circle-check" style="color:#16a34a;"></i>
+            </div>
+          </div>
+          <div class="stat-value" style="color:#16a34a;" id="statActive">5</div>
+          <div class="stat-label">Đang hoạt động</div>
+        </div>
+        <div class="stat-card stat-accent gray">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div class="stat-icon" style="background:#f1f5f9;">
+              <i class="fa-solid fa-circle-minus" style="color:#94a3b8;"></i>
+            </div>
+          </div>
+          <div class="stat-value" style="color:#94a3b8;" id="statInactive">1</div>
+          <div class="stat-label">Không hoạt động</div>
+        </div>
+        <div class="stat-card stat-accent red">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div class="stat-icon" style="background:#fee2e2;">
+              <i class="fa-solid fa-lock" style="color:#dc2626;"></i>
+            </div>
+          </div>
+          <div class="stat-value" style="color:#dc2626;" id="statLocked">1</div>
+          <div class="stat-label">Đang khóa</div>
+        </div>
+      </div>
+
+      <!-- Filter row -->
+      <div class="card">
+        <div class="card-body" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;">
+          <!-- Status tabs -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="tab-filter active" data-status="" onclick="setStatusFilter(this,'')">Tất cả</button>
+            <button class="tab-filter" data-status="ACTIVE" onclick="setStatusFilter(this,'ACTIVE')">
+              <i class="fa-solid fa-circle-check" style="font-size:10px;"></i> ACTIVE
+            </button>
+            <button class="tab-filter" data-status="INACTIVE" onclick="setStatusFilter(this,'INACTIVE')">
+              <i class="fa-solid fa-circle-minus" style="font-size:10px;"></i> INACTIVE
+            </button>
+            <button class="tab-filter" data-status="LOCKED" onclick="setStatusFilter(this,'LOCKED')">
+              <i class="fa-solid fa-lock" style="font-size:10px;"></i> LOCKED
+            </button>
+          </div>
+
+          <div style="width:1px;height:24px;background:#e2e8f0;margin:0 4px;"></div>
+
+          <!-- Role filter -->
+          <div style="position:relative;">
+            <i class="fa-solid fa-user-tag" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:12px;pointer-events:none;"></i>
+            <select id="roleFilter" class="form-control" style="padding-left:30px;width:200px;font-size:13px;" onchange="applyFilters()">
+              <option value="">Tất cả vai trò</option>
+              <option value="ADMIN">ADMIN</option>
+              <option value="MANAGER">MANAGER</option>
+              <option value="RECEPTIONIST">RECEPTIONIST</option>
+            </select>
+          </div>
+
+          <!-- Search -->
+          <div style="position:relative;flex:1;min-width:200px;max-width:320px;margin-left:auto;">
+            <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:12px;pointer-events:none;"></i>
+            <input type="text" id="searchInput" class="form-control" placeholder="Tìm tên, username..."
+              style="padding-left:32px;font-size:13px;" oninput="applyFilters()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- User table -->
+      <div class="card" style="overflow:hidden;">
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="userTable">
+            <thead>
+              <tr>
+                <th style="width:44px;">STT</th>
+                <th>Người dùng</th>
+                <th>Email</th>
+                <th>SĐT</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th>Lần đăng nhập cuối</th>
+                <th style="width:140px;text-align:center;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="userTableBody"></tbody>
+          </table>
+          <!-- Empty state -->
+          <div id="tableEmpty" class="empty-state" style="display:none;">
+            <i class="fa-solid fa-users-slash"></i>
+            <p style="font-size:14px;font-weight:600;">Không tìm thấy người dùng</p>
+            <p>Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm</p>
+          </div>
+        </div>
+
+        <!-- Table footer -->
+        <div id="tableFooter" style="padding:12px 20px;border-top:1px solid #f1f5f9;
+          font-size:12px;color:#64748b;display:flex;align-items:center;justify-content:space-between;">
+          <span id="tableCount"></span>
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL: Add User
+════════════════════════════════════════════════════════════ -->
+<div id="addModal" class="modal-backdrop" style="display:none;" onclick="handleBackdropClick(event,'addModal')">
+  <div class="modal" style="width:520px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i class="fa-solid fa-user-plus" style="color:var(--gold);"></i> Thêm người dùng mới
+      </h3>
+      <button class="modal-close" onclick="closeModal('addModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Họ và tên <span class="req">*</span></label>
+          <input type="text" id="add-fullName" class="form-control" placeholder="Nguyễn Văn A" />
+          <div class="form-error" id="err-add-fullName"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Tên đăng nhập <span class="req">*</span></label>
+          <input type="text" id="add-username" class="form-control" placeholder="le_tan_05"
+            oninput="this.value=this.value.replace(/\s/g,'')" />
+          <div class="form-error" id="err-add-username"></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Email <span class="req">*</span></label>
+          <input type="email" id="add-email" class="form-control" placeholder="user@hotelpms.vn" />
+          <div class="form-error" id="err-add-email"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Số điện thoại</label>
+          <input type="text" id="add-phone" class="form-control" placeholder="0901234567" />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Vai trò <span class="req">*</span></label>
+          <select id="add-role" class="form-control">
+            <option value="">-- Chọn vai trò --</option>
+            <option value="ADMIN">ADMIN — Quản trị viên</option>
+            <option value="MANAGER">MANAGER — Quản lý</option>
+            <option value="RECEPTIONIST">RECEPTIONIST — Lễ tân</option>
+          </select>
+          <div class="form-error" id="err-add-role"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Mật khẩu tạm thời</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="text" id="add-pwd" class="form-control" readonly
+              value="Hotel@2026!" style="font-family:monospace;font-size:13px;background:#f8fafc;color:#475569;" />
+            <button class="icon-btn" onclick="copyText('add-pwd')" title="Sao chép">
+              <i class="fa-solid fa-copy"></i>
+            </button>
+          </div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
+            <i class="fa-solid fa-info-circle"></i> Tự động tạo, không thể sửa
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('addModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="saveAddUser()">
+        <i class="fa-solid fa-check"></i> Tạo người dùng
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL: Edit User
+════════════════════════════════════════════════════════════ -->
+<div id="editModal" class="modal-backdrop" style="display:none;" onclick="handleBackdropClick(event,'editModal')">
+  <div class="modal" style="width:520px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i class="fa-solid fa-pen-to-square" style="color:var(--gold);"></i> Chỉnh sửa người dùng
+      </h3>
+      <button class="modal-close" onclick="closeModal('editModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Họ và tên <span class="req">*</span></label>
+          <input type="text" id="edit-fullName" class="form-control" />
+          <div class="form-error" id="err-edit-fullName"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Tên đăng nhập</label>
+          <input type="text" id="edit-username" class="form-control"
+            disabled style="background:#f8fafc;color:#94a3b8;cursor:not-allowed;" />
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
+            <i class="fa-solid fa-lock" style="font-size:10px;"></i> Không thể thay đổi
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Email <span class="req">*</span></label>
+          <input type="email" id="edit-email" class="form-control" />
+          <div class="form-error" id="err-edit-email"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Số điện thoại</label>
+          <input type="text" id="edit-phone" class="form-control" />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Vai trò <span class="req">*</span></label>
+          <select id="edit-role" class="form-control">
+            <option value="ADMIN">ADMIN — Quản trị viên</option>
+            <option value="MANAGER">MANAGER — Quản lý</option>
+            <option value="RECEPTIONIST">RECEPTIONIST — Lễ tân</option>
+          </select>
+          <div class="form-error" id="err-edit-role"></div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Trạng thái</label>
+          <select id="edit-status" class="form-control">
+            <option value="ACTIVE">ACTIVE — Đang hoạt động</option>
+            <option value="INACTIVE">INACTIVE — Không hoạt động</option>
+            <option value="LOCKED">LOCKED — Đang khóa</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('editModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="saveEditUser()">
+        <i class="fa-solid fa-floppy-disk"></i> Lưu thay đổi
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL: Reset Password
+════════════════════════════════════════════════════════════ -->
+<div id="resetPwdModal" class="modal-backdrop" style="display:none;" onclick="handleBackdropClick(event,'resetPwdModal')">
+  <div class="modal" style="width:460px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title">
+        <i class="fa-solid fa-key" style="color:var(--gold);"></i> Đặt lại mật khẩu
+      </h3>
+      <button class="modal-close" onclick="closeModal('resetPwdModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
+      <!-- Target user info -->
+      <div id="resetPwdUserInfo"
+        style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;">
+      </div>
+
+      <!-- New temp password -->
+      <div>
+        <label class="form-label">Mật khẩu tạm thời mới</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="resetPwdValue" class="form-control pwd-display" readonly value="Hotel@2026!" />
+          <button class="btn btn-outline btn-sm" onclick="copyText('resetPwdValue')" title="Sao chép mật khẩu">
+            <i class="fa-solid fa-copy"></i> Sao chép
+          </button>
+          <button class="btn btn-outline btn-sm" onclick="regeneratePassword()" title="Tạo lại">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Send email checkbox -->
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:#374151;">
+        <input type="checkbox" id="resetSendEmail" checked
+          style="width:16px;height:16px;accent-color:var(--navy);cursor:pointer;" />
+        <span>Gửi email thông báo mật khẩu mới cho người dùng</span>
+      </label>
+
+      <!-- Note -->
+      <div class="note-box">
+        <i class="fa-solid fa-circle-info" style="margin-top:1px;flex-shrink:0;"></i>
+        <span>Yêu cầu đổi mật khẩu lần đăng nhập tiếp theo. Người dùng sẽ không thể dùng mật khẩu tạm thời này sau khi đổi.</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('resetPwdModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="confirmResetPassword()">
+        <i class="fa-solid fa-check"></i> Xác nhận đặt lại
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL: Lock / Unlock confirm
+════════════════════════════════════════════════════════════ -->
+<div id="lockModal" class="modal-backdrop" style="display:none;" onclick="handleBackdropClick(event,'lockModal')">
+  <div class="modal" style="width:440px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title" id="lockModalTitle">
+        <i class="fa-solid fa-lock" style="color:#dc2626;"></i> Khóa tài khoản
+      </h3>
+      <button class="modal-close" onclick="closeModal('lockModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+      <!-- Target user -->
+      <div id="lockUserInfo"
+        style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;">
+      </div>
+
+      <p id="lockConfirmMsg" style="font-size:14px;color:#374151;margin:0;"></p>
+
+      <!-- Reason (only for locking) -->
+      <div id="lockReasonGroup">
+        <label class="form-label">Lý do khóa <span class="req">*</span></label>
+        <textarea id="lockReason" class="form-control" rows="3"
+          placeholder="Nhập lý do khóa tài khoản này..."></textarea>
+        <div class="form-error" id="err-lockReason"></div>
+      </div>
+
+      <!-- Warning box for lock -->
+      <div id="lockWarningBox" class="note-box" style="background:#fff1f2;border-color:#fecaca;color:#991b1b;">
+        <i class="fa-solid fa-triangle-exclamation" style="margin-top:1px;flex-shrink:0;"></i>
+        <span>Người dùng sẽ không thể đăng nhập vào hệ thống sau khi bị khóa.</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('lockModal')">Hủy</button>
+      <button class="btn" id="lockConfirmBtn" onclick="confirmLockUnlock()"
+        style="background:#dc2626;color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+        <i class="fa-solid fa-lock"></i> <span id="lockBtnLabel">Khóa tài khoản</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     Toast
+════════════════════════════════════════════════════════════ -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:#1e293b;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);display:flex;align-items:center;gap:10px;
+  opacity:0;pointer-events:none;transition:opacity .3s;max-width:360px;">
+  <i id="toastIcon" class="fa-solid fa-check-circle" style="color:#22c55e;flex-shrink:0;"></i>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// Mock data
+// ══════════════════════════════════════════════════════════════
+let USERS = [
+  { id:'U001', username:'admin_01',    fullName:'Nguyễn Quản Trị',  email:'admin@hotelpms.vn',      phone:'0901234567', role:'ADMIN',        status:'ACTIVE',   initials:'NQ', createdAt:'01/01/2025', lastLogin:'23/06/2026 08:30' },
+  { id:'U002', username:'manager_01',  fullName:'Trần Thị Bích',    email:'manager01@hotelpms.vn',  phone:'0912345678', role:'MANAGER',      status:'ACTIVE',   initials:'TB', createdAt:'05/01/2025', lastLogin:'23/06/2026 07:45' },
+  { id:'U003', username:'le_tan_01',   fullName:'Nguyễn Văn An',    email:'letan01@hotelpms.vn',    phone:'0923456789', role:'RECEPTIONIST', status:'ACTIVE',   initials:'NA', createdAt:'10/02/2025', lastLogin:'23/06/2026 09:00' },
+  { id:'U004', username:'le_tan_02',   fullName:'Phạm Thị Bình',    email:'letan02@hotelpms.vn',    phone:'0934567890', role:'RECEPTIONIST', status:'ACTIVE',   initials:'PB', createdAt:'15/03/2025', lastLogin:'22/06/2026 18:30' },
+  { id:'U005', username:'le_tan_03',   fullName:'Lê Văn Cường',     email:'letan03@hotelpms.vn',    phone:'0945678901', role:'RECEPTIONIST', status:'INACTIVE', initials:'LC', createdAt:'01/04/2025', lastLogin:'15/05/2026 10:00' },
+  { id:'U006', username:'manager_02',  fullName:'Hoàng Thị Dung',   email:'manager02@hotelpms.vn',  phone:'0956789012', role:'MANAGER',      status:'ACTIVE',   initials:'HD', createdAt:'01/06/2025', lastLogin:'21/06/2026 16:00' },
+  { id:'U007', username:'le_tan_04',   fullName:'Võ Minh Đức',      email:'letan04@hotelpms.vn',    phone:'0967890123', role:'RECEPTIONIST', status:'LOCKED',   initials:'VD', createdAt:'20/07/2025', lastLogin:'10/06/2026 14:20' },
+];
+
+// ── Role config ──────────────────────────────────────────────
+const ROLE_CFG = {
+  ADMIN:        { color:'#1e3a5f', bg:'rgba(30,58,95,.1)',   label:'Quản trị viên' },
+  MANAGER:      { color:'#7c3aed', bg:'rgba(124,58,237,.1)', label:'Quản lý' },
+  RECEPTIONIST: { color:'#3b82f6', bg:'rgba(59,130,246,.1)', label:'Lễ tân' },
+};
+const AVATAR_COLORS = ['#1e3a5f','#7c3aed','#3b82f6','#16a34a','#d97706','#dc2626','#0891b2'];
+
+// ── State ────────────────────────────────────────────────────
+let filterStatus = '';
+let editingUserId = null;
+let lockUnlockUserId = null;
+let resetPwdUserId = null;
+let nextId = 8;
+
+// ══════════════════════════════════════════════════════════════
+// Helpers
+// ══════════════════════════════════════════════════════════════
+function avatarColor(id) {
+  const idx = parseInt(id.replace('U','')) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[idx];
+}
+
+function roleBadge(role) {
+  const cfg = ROLE_CFG[role] || { color:'#64748b', bg:'#f1f5f9', label: role };
+  return `<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
+    padding:3px 9px;border-radius:9999px;background:${cfg.bg};color:${cfg.color};white-space:nowrap;">
+    ${role}
+  </span>`;
+}
+
+function statusBadge(status) {
+  const MAP = {
+    ACTIVE:   { cls:'badge-staying',   label:'Hoạt động' },
+    INACTIVE: { cls:'badge-cancelled', label:'Không HĐ' },
+    LOCKED:   { cls:'badge-occupied',  label:'Đang khóa' },
+  };
+  const cfg = MAP[status] || MAP['INACTIVE'];
+  return `<span class="badge ${cfg.cls}">${cfg.label}</span>`;
+}
+
+function initials2Color(uid) { return avatarColor(uid); }
+
+function makeAvatar(u) {
+  const c = initials2Color(u.id);
+  return `<div class="user-avatar" style="background:${c};">${u.initials}</div>`;
+}
+
+function generateTempPassword() {
+  const adjectives = ['Hotel','Royal','Grand','Prime','Elite'];
+  const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+  const num = String(Math.floor(Math.random() * 9000) + 1000);
+  return adj + '@' + num + '!';
+}
+
+function userInfoBlock(u) {
+  const c = initials2Color(u.id);
+  return `
+    <div class="user-avatar" style="background:${c};width:40px;height:40px;font-size:13px;">${u.initials}</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#0f172a;">${u.fullName}</div>
+      <div style="font-size:12px;color:#64748b;font-family:monospace;">@${u.username}</div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// Render
+// ══════════════════════════════════════════════════════════════
+function updateStats() {
+  document.getElementById('statTotal').textContent    = USERS.length;
+  document.getElementById('statActive').textContent   = USERS.filter(u=>u.status==='ACTIVE').length;
+  document.getElementById('statInactive').textContent = USERS.filter(u=>u.status==='INACTIVE').length;
+  document.getElementById('statLocked').textContent   = USERS.filter(u=>u.status==='LOCKED').length;
+}
+
+function applyFilters() {
+  const roleVal   = document.getElementById('roleFilter').value;
+  const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
+
+  const filtered = USERS.filter(u => {
+    if (filterStatus && u.status !== filterStatus) return false;
+    if (roleVal       && u.role   !== roleVal)      return false;
+    if (searchVal) {
+      const haystack = (u.fullName + ' ' + u.username).toLowerCase();
+      if (!haystack.includes(searchVal)) return false;
+    }
+    return true;
+  });
+
+  renderTable(filtered);
+}
+
+function renderTable(list) {
+  const tbody = document.getElementById('userTableBody');
+  const empty = document.getElementById('tableEmpty');
+  const footer = document.getElementById('tableFooter');
+  const count = document.getElementById('tableCount');
+
+  if (!list.length) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    count.textContent = 'Không có kết quả';
+    return;
+  }
+  empty.style.display = 'none';
+  count.textContent = `Hiển thị ${list.length} / ${USERS.length} người dùng`;
+
+  tbody.innerHTML = list.map((u, i) => {
+    const lockBtnTitle = u.status === 'LOCKED' ? 'Mở khóa tài khoản' : 'Khóa tài khoản';
+    const lockBtnIcon  = u.status === 'LOCKED' ? 'fa-lock-open' : 'fa-lock';
+    const lockBtnClass = u.status === 'LOCKED' ? 'success' : 'danger';
+    return `<tr>
+      <td style="color:#94a3b8;font-size:12px;text-align:center;">${i + 1}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${makeAvatar(u)}
+          <div>
+            <div style="font-weight:600;color:#0f172a;font-size:13px;">${u.fullName}</div>
+            <div style="font-size:11px;font-family:monospace;color:#94a3b8;">@${u.username}</div>
+          </div>
+        </div>
+      </td>
+      <td style="font-size:12px;color:#374151;">${u.email}</td>
+      <td style="font-size:12px;color:#374151;font-family:monospace;">${u.phone || '—'}</td>
+      <td>${roleBadge(u.role)}</td>
+      <td>${statusBadge(u.status)}</td>
+      <td style="font-size:12px;color:#64748b;white-space:nowrap;">${u.lastLogin}</td>
+      <td>
+        <div style="display:flex;align-items:center;justify-content:center;gap:5px;">
+          <button class="icon-btn primary" onclick="openEditModal('${u.id}')" title="Chỉnh sửa">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+          <button class="icon-btn ${lockBtnClass}" onclick="openLockModal('${u.id}')" title="${lockBtnTitle}">
+            <i class="fa-solid ${lockBtnIcon}"></i>
+          </button>
+          <button class="icon-btn warning" onclick="openResetPwdModal('${u.id}')" title="Đặt lại mật khẩu">
+            <i class="fa-solid fa-key"></i>
+          </button>
+          <a class="icon-btn" href="15-audit-log.html?user=${u.username}" title="Xem lịch sử hoạt động">
+            <i class="fa-solid fa-scroll"></i>
+          </a>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+// Filter tabs
+// ══════════════════════════════════════════════════════════════
+function setStatusFilter(btn, status) {
+  filterStatus = status;
+  document.querySelectorAll('.tab-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilters();
+}
+
+// ══════════════════════════════════════════════════════════════
+// Modal helpers
+// ══════════════════════════════════════════════════════════════
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+function handleBackdropClick(e, id) {
+  if (e.target === e.currentTarget) closeModal(id);
+}
+
+function clearFormErrors(prefix) {
+  document.querySelectorAll(`[id^="err-${prefix}"]`).forEach(el => {
+    el.textContent = ''; el.style.display = 'none';
+  });
+  document.querySelectorAll(`[id^="${prefix}"]`).forEach(el => {
+    if (el.classList) el.classList.remove('error');
+  });
+}
+
+function showFieldError(inputId, errId, msg) {
+  const input = document.getElementById(inputId);
+  const err   = document.getElementById(errId);
+  if (input) input.classList.add('error');
+  if (err)   { err.textContent = msg; err.style.display = 'block'; }
+}
+
+// ══════════════════════════════════════════════════════════════
+// Add user modal
+// ══════════════════════════════════════════════════════════════
+function openAddModal() {
+  clearFormErrors('add-');
+  document.getElementById('add-fullName').value  = '';
+  document.getElementById('add-username').value  = '';
+  document.getElementById('add-email').value     = '';
+  document.getElementById('add-phone').value     = '';
+  document.getElementById('add-role').value      = '';
+  document.getElementById('add-pwd').value       = generateTempPassword();
+  document.getElementById('addModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('add-fullName').focus(), 50);
+}
+
+function validateEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function saveAddUser() {
+  clearFormErrors('add-');
+  const fullName = document.getElementById('add-fullName').value.trim();
+  const username = document.getElementById('add-username').value.trim();
+  const email    = document.getElementById('add-email').value.trim();
+  const role     = document.getElementById('add-role').value;
+  let valid = true;
+
+  if (!fullName) { showFieldError('add-fullName','err-add-fullName','Họ và tên không được trống'); valid=false; }
+  if (!username) { showFieldError('add-username','err-add-username','Tên đăng nhập không được trống'); valid=false; }
+  else if (/\s/.test(username)) { showFieldError('add-username','err-add-username','Tên đăng nhập không được có khoảng trắng'); valid=false; }
+  else if (USERS.find(u => u.username === username)) { showFieldError('add-username','err-add-username','Tên đăng nhập đã tồn tại'); valid=false; }
+  if (!email) { showFieldError('add-email','err-add-email','Email không được trống'); valid=false; }
+  else if (!validateEmail(email)) { showFieldError('add-email','err-add-email','Email không đúng định dạng'); valid=false; }
+  if (!role) { showFieldError('add-role','err-add-role','Vui lòng chọn vai trò'); valid=false; }
+
+  if (!valid) return;
+
+  const phone = document.getElementById('add-phone').value.trim();
+  const roleCfg = ROLE_CFG[role] || {};
+  const parts = fullName.trim().split(/\s+/);
+  const initials = parts.length >= 2
+    ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+    : fullName.substring(0, 2).toUpperCase();
+
+  const newUser = {
+    id: 'U' + String(nextId++).padStart(3, '0'),
+    username, fullName, email, phone, role,
+    status: 'ACTIVE', initials,
+    createdAt: new Date().toLocaleDateString('vi-VN'),
+    lastLogin: '—',
+  };
+  USERS.push(newUser);
+  closeModal('addModal');
+  updateStats();
+  applyFilters();
+  showToast(`Đã tạo người dùng <strong>${fullName}</strong>`, 'success');
+}
+
+// ══════════════════════════════════════════════════════════════
+// Edit user modal
+// ══════════════════════════════════════════════════════════════
+function openEditModal(id) {
+  const u = USERS.find(x => x.id === id);
+  if (!u) return;
+  editingUserId = id;
+  clearFormErrors('edit-');
+  document.getElementById('edit-fullName').value = u.fullName;
+  document.getElementById('edit-username').value = u.username;
+  document.getElementById('edit-email').value    = u.email;
+  document.getElementById('edit-phone').value    = u.phone || '';
+  document.getElementById('edit-role').value     = u.role;
+  document.getElementById('edit-status').value   = u.status;
+  document.getElementById('editModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('edit-fullName').focus(), 50);
+}
+
+function saveEditUser() {
+  clearFormErrors('edit-');
+  const fullName = document.getElementById('edit-fullName').value.trim();
+  const email    = document.getElementById('edit-email').value.trim();
+  const role     = document.getElementById('edit-role').value;
+  const status   = document.getElementById('edit-status').value;
+  let valid = true;
+
+  if (!fullName) { showFieldError('edit-fullName','err-edit-fullName','Họ và tên không được trống'); valid=false; }
+  if (!email) { showFieldError('edit-email','err-edit-email','Email không được trống'); valid=false; }
+  else if (!validateEmail(email)) { showFieldError('edit-email','err-edit-email','Email không đúng định dạng'); valid=false; }
+  if (!role) { showFieldError('edit-role','err-edit-role','Vui lòng chọn vai trò'); valid=false; }
+  if (!valid) return;
+
+  const phone  = document.getElementById('edit-phone').value.trim();
+  const u = USERS.find(x => x.id === editingUserId);
+  if (!u) return;
+
+  const parts = fullName.trim().split(/\s+/);
+  const initials = parts.length >= 2
+    ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+    : fullName.substring(0, 2).toUpperCase();
+
+  Object.assign(u, { fullName, email, phone, role, status, initials });
+  closeModal('editModal');
+  editingUserId = null;
+  updateStats();
+  applyFilters();
+  showToast(`Đã cập nhật người dùng <strong>${fullName}</strong>`, 'success');
+}
+
+// ══════════════════════════════════════════════════════════════
+// Reset password modal
+// ══════════════════════════════════════════════════════════════
+function openResetPwdModal(id) {
+  const u = USERS.find(x => x.id === id);
+  if (!u) return;
+  resetPwdUserId = id;
+  document.getElementById('resetPwdUserInfo').innerHTML = userInfoBlock(u);
+  document.getElementById('resetPwdValue').value = generateTempPassword();
+  document.getElementById('resetSendEmail').checked = true;
+  document.getElementById('resetPwdModal').style.display = 'flex';
+}
+
+function regeneratePassword() {
+  document.getElementById('resetPwdValue').value = generateTempPassword();
+  showToast('Đã tạo mật khẩu mới', 'info');
+}
+
+function confirmResetPassword() {
+  const u = USERS.find(x => x.id === resetPwdUserId);
+  if (!u) return;
+  const sendEmail = document.getElementById('resetSendEmail').checked;
+  closeModal('resetPwdModal');
+  resetPwdUserId = null;
+  const msg = sendEmail
+    ? `Đã đặt lại mật khẩu cho <strong>${u.fullName}</strong> và gửi email thông báo`
+    : `Đã đặt lại mật khẩu cho <strong>${u.fullName}</strong>`;
+  showToast(msg, 'success');
+}
+
+// ══════════════════════════════════════════════════════════════
+// Lock / Unlock modal
+// ══════════════════════════════════════════════════════════════
+function openLockModal(id) {
+  const u = USERS.find(x => x.id === id);
+  if (!u) return;
+  lockUnlockUserId = id;
+  const isLocking = u.status !== 'LOCKED';
+
+  document.getElementById('lockUserInfo').innerHTML = userInfoBlock(u);
+
+  const titleEl = document.getElementById('lockModalTitle');
+  const msgEl   = document.getElementById('lockConfirmMsg');
+  const btnEl   = document.getElementById('lockConfirmBtn');
+  const btnLbl  = document.getElementById('lockBtnLabel');
+  const reasonGroup  = document.getElementById('lockReasonGroup');
+  const warningBox   = document.getElementById('lockWarningBox');
+  const errLockReason = document.getElementById('err-lockReason');
+
+  document.getElementById('lockReason').value = '';
+  errLockReason.textContent = ''; errLockReason.style.display = 'none';
+  document.getElementById('lockReason').classList.remove('error');
+
+  if (isLocking) {
+    titleEl.innerHTML = '<i class="fa-solid fa-lock" style="color:#dc2626;"></i> Khóa tài khoản';
+    msgEl.textContent = `Bạn có chắc chắn muốn khóa tài khoản của ${u.fullName} (@${u.username})?`;
+    btnEl.style.background = '#dc2626';
+    btnEl.querySelector('i').className = 'fa-solid fa-lock';
+    btnLbl.textContent = 'Khóa tài khoản';
+    reasonGroup.style.display = 'block';
+    warningBox.style.display  = 'flex';
+  } else {
+    titleEl.innerHTML = '<i class="fa-solid fa-lock-open" style="color:#16a34a;"></i> Mở khóa tài khoản';
+    msgEl.textContent = `Bạn có chắc chắn muốn mở khóa tài khoản của ${u.fullName} (@${u.username})?`;
+    btnEl.style.background = '#16a34a';
+    btnEl.querySelector('i').className = 'fa-solid fa-lock-open';
+    btnLbl.textContent = 'Mở khóa tài khoản';
+    reasonGroup.style.display = 'none';
+    warningBox.style.display  = 'none';
+  }
+
+  document.getElementById('lockModal').style.display = 'flex';
+}
+
+function confirmLockUnlock() {
+  const u = USERS.find(x => x.id === lockUnlockUserId);
+  if (!u) return;
+  const isLocking = u.status !== 'LOCKED';
+
+  if (isLocking) {
+    const reason = document.getElementById('lockReason').value.trim();
+    if (!reason) {
+      document.getElementById('lockReason').classList.add('error');
+      const err = document.getElementById('err-lockReason');
+      err.textContent = 'Vui lòng nhập lý do khóa tài khoản';
+      err.style.display = 'block';
+      return;
+    }
+    u.status = 'LOCKED';
+    closeModal('lockModal');
+    lockUnlockUserId = null;
+    updateStats();
+    applyFilters();
+    showToast(`Đã khóa tài khoản <strong>${u.fullName}</strong>`, 'warning');
+  } else {
+    u.status = 'ACTIVE';
+    closeModal('lockModal');
+    lockUnlockUserId = null;
+    updateStats();
+    applyFilters();
+    showToast(`Đã mở khóa tài khoản <strong>${u.fullName}</strong>`, 'success');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// Copy to clipboard
+// ══════════════════════════════════════════════════════════════
+function copyText(inputId) {
+  const val = document.getElementById(inputId).value;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(val).then(() => showToast('Đã sao chép vào clipboard', 'info'));
+  } else {
+    const el = document.createElement('textarea');
+    el.value = val;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    showToast('Đã sao chép vào clipboard', 'info');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// Toast
+// ══════════════════════════════════════════════════════════════
+let _toastTimer = null;
+function showToast(msg, type) {
+  const el    = document.getElementById('toast');
+  const icon  = document.getElementById('toastIcon');
+  const msgEl = document.getElementById('toastMsg');
+  const ICONS = {
+    success: { icon:'fa-check-circle',        color:'#22c55e' },
+    warning: { icon:'fa-triangle-exclamation', color:'#f59e0b' },
+    danger:  { icon:'fa-circle-xmark',         color:'#ef4444' },
+    info:    { icon:'fa-circle-info',          color:'#60a5fa' },
+  };
+  const cfg = ICONS[type] || ICONS.success;
+  icon.className = `fa-solid ${cfg.icon}`;
+  icon.style.color = cfg.color;
+  msgEl.innerHTML = msg;
+  el.style.opacity = '1';
+  el.style.pointerEvents = 'auto';
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.pointerEvents = 'none';
+  }, 3200);
+}
+
+// ══════════════════════════════════════════════════════════════
+// Init
+// ══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  updateStats();
+  applyFilters();
+});
+</script>
+
+<script src="shared/nav.js"></script>
+</body>
+</html>

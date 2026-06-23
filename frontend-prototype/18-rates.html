@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cấu hình giá phòng — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    body { background:#f1f5f9; }
+    .tab-btn.active { background:#1e3a5f; color:#fff; }
+    .tab-btn:not(.active):hover { background:#e2e8f0; }
+    .form-input {
+      border:1px solid #d1d5db; border-radius:8px;
+      padding:8px 11px; font-size:13px; color:#1f2937;
+      transition:border-color .15s,box-shadow .15s; outline:none; width:100%;
+    }
+    .form-input:focus { border-color:#c9a84c; box-shadow:0 0 0 3px rgba(201,168,76,.15); }
+    .form-label { display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:4px; }
+    .form-hint  { font-size:11px;color:#9ca3af;margin-top:3px; }
+    .rate-row {
+      display:grid; grid-template-columns:1fr 100px 120px 120px 110px 120px 80px;
+      align-items:center; gap:8px;
+      padding:10px 16px; border-bottom:1px solid #f1f5f9;
+    }
+    .rate-row:hover { background:#fafafa; }
+    .rate-header {
+      display:grid; grid-template-columns:1fr 100px 120px 120px 110px 120px 80px;
+      gap:8px; padding:8px 16px;
+      background:#f8fafc; border-bottom:1px solid #e2e8f0;
+      font-size:11px; font-weight:600; color:#6b7280; text-transform:uppercase; letter-spacing:.05em;
+    }
+    .status-badge {
+      display:inline-flex; align-items:center; gap:4px;
+      padding:2px 8px; border-radius:12px; font-size:11px; font-weight:500;
+    }
+    .modal-overlay {
+      position:fixed;inset:0;background:rgba(15,23,42,.45);
+      display:flex;align-items:center;justify-content:center;z-index:100;padding:16px;
+    }
+    .modal-box {
+      background:#fff;border-radius:16px;width:100%;max-width:680px;
+      max-height:90vh;overflow-y:auto;
+      box-shadow:0 24px 60px rgba(0,0,0,.2);
+    }
+    .promo-card {
+      background:#fff; border:1px solid #e2e8f0; border-radius:12px;
+      overflow:hidden; transition:box-shadow .15s;
+    }
+    .promo-card:hover { box-shadow:0 4px 16px rgba(0,0,0,.07); }
+    .channel-row {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 14px; border-bottom:1px solid #f1f5f9;
+    }
+    .channel-row:last-child { border-bottom:none; }
+  </style>
+</head>
+<body class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="w-56 flex-shrink-0 flex flex-col min-h-screen"
+         style="background:#1e3a5f;"></aside>
+
+  <!-- Main -->
+  <main class="flex-1 flex flex-col min-h-screen overflow-auto">
+
+    <!-- Top bar -->
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div>
+        <h1 class="text-lg font-bold text-gray-800">Cấu hình giá phòng</h1>
+        <p class="text-xs text-gray-400 mt-0.5">Quản lý giá theo mùa, khuyến mãi và kênh bán</p>
+      </div>
+      <button onclick="openRateModal()" id="btn-add"
+        class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white"
+        style="background:#1e3a5f;">
+        <i class="fa-solid fa-plus"></i><span id="btn-add-label">Thêm giá theo mùa</span>
+      </button>
+    </header>
+
+    <div class="flex-1 p-6">
+      <div class="max-w-6xl mx-auto">
+
+        <!-- Tabs -->
+        <div class="flex gap-1 bg-white border border-gray-200 rounded-xl p-1 mb-6 w-fit">
+          <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium" onclick="switchTab('seasonal',this)">
+            <i class="fa-solid fa-calendar-alt mr-1.5"></i>Giá theo mùa
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-600" onclick="switchTab('promo',this)">
+            <i class="fa-solid fa-tag mr-1.5"></i>Khuyến mãi
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-600" onclick="switchTab('channel',this)">
+            <i class="fa-solid fa-share-nodes mr-1.5"></i>Kênh bán
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-600" onclick="switchTab('matrix',this)">
+            <i class="fa-solid fa-table mr-1.5"></i>Bảng giá tổng hợp
+          </button>
+        </div>
+
+        <!-- ── Giá theo mùa ── -->
+        <div id="tab-seasonal">
+          <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div class="rate-header">
+              <div>Tên giai đoạn</div>
+              <div>Loại phòng</div>
+              <div>Từ ngày</div>
+              <div>Đến ngày</div>
+              <div>Điều chỉnh giá</div>
+              <div>Giá áp dụng/đêm</div>
+              <div>Trạng thái</div>
+            </div>
+            <div id="seasonal-list"></div>
+          </div>
+        </div>
+
+        <!-- ── Khuyến mãi ── -->
+        <div id="tab-promo" style="display:none;">
+          <div class="grid grid-cols-3 gap-5" id="promo-grid"></div>
+        </div>
+
+        <!-- ── Kênh bán ── -->
+        <div id="tab-channel" style="display:none;">
+          <div class="bg-white rounded-xl border border-gray-200 p-1" id="channel-list"></div>
+        </div>
+
+        <!-- ── Bảng giá tổng hợp ── -->
+        <div id="tab-matrix" style="display:none;">
+          <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div class="p-4 border-b border-gray-100 flex items-center gap-3">
+              <label class="text-sm font-medium text-gray-600">Tháng xem:</label>
+              <input type="month" id="matrix-month" value="2026-07"
+                class="form-input" style="width:160px;" onchange="renderMatrix()" />
+              <span class="text-xs text-gray-400">Giá áp dụng sau điều chỉnh mùa vụ và kênh bán</span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="w-full text-sm" id="matrix-table">
+                <thead style="background:#f8fafc;">
+                  <tr id="matrix-head"></tr>
+                </thead>
+                <tbody id="matrix-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ── Seasonal / Promo Modal ──────────────────────────────── -->
+  <div id="rate-modal" class="modal-overlay" style="display:none;" onclick="closeBD(event,'rate-modal')">
+    <div class="modal-box">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-bold text-gray-800" id="rate-modal-title">Thêm giá theo mùa</h2>
+        <button onclick="closeModal('rate-modal')" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+      </div>
+      <div class="px-6 py-5 space-y-4">
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Tên giai đoạn <span class="text-red-500">*</span></label>
+            <input class="form-input" id="r-name" placeholder="VD: Tết Nguyên Đán 2027" />
+          </div>
+          <div>
+            <label class="form-label">Loại phòng áp dụng</label>
+            <select class="form-input" id="r-room-type">
+              <option value="ALL">Tất cả loại phòng</option>
+              <option value="STANDARD">Standard</option>
+              <option value="SUPERIOR">Superior</option>
+              <option value="DELUXE">Deluxe</option>
+              <option value="SUITE">Suite</option>
+              <option value="FAMILY">Family</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Từ ngày <span class="text-red-500">*</span></label>
+            <input class="form-input" id="r-from" type="date" />
+          </div>
+          <div>
+            <label class="form-label">Đến ngày <span class="text-red-500">*</span></label>
+            <input class="form-input" id="r-to" type="date" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Loại điều chỉnh</label>
+            <select class="form-input" id="r-adj-type" onchange="updateAdjPreview()">
+              <option value="pct_up">Tăng % so với giá cơ bản</option>
+              <option value="pct_dn">Giảm % so với giá cơ bản</option>
+              <option value="fixed">Đặt giá cố định</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" id="r-adj-label">Giá trị tăng (%)</label>
+            <div class="flex gap-2 items-center">
+              <input class="form-input" id="r-adj-val" type="number" min="0" value="30" style="max-width:120px;" oninput="updateAdjPreview()" />
+              <span id="r-adj-unit" class="text-sm text-gray-500">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="adj-preview" class="p-3 rounded-lg text-sm" style="background:#f0fdf4;border:1px solid #bbf7d0;"></div>
+
+        <div>
+          <label class="form-label">Ghi chú</label>
+          <textarea class="form-input" id="r-note" rows="2" style="resize:vertical;" placeholder="Ghi chú nội bộ..."></textarea>
+        </div>
+
+        <p id="rate-error" class="text-sm text-red-600 hidden">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i>Vui lòng điền đầy đủ thông tin bắt buộc.
+        </p>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
+        <button onclick="closeModal('rate-modal')" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Hủy</button>
+        <button onclick="saveRate()" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#1e3a5f;">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Lưu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Promo Modal ─────────────────────────────────────────── -->
+  <div id="promo-modal" class="modal-overlay" style="display:none;" onclick="closeBD(event,'promo-modal')">
+    <div class="modal-box">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-bold text-gray-800" id="promo-modal-title">Tạo chương trình khuyến mãi</h2>
+        <button onclick="closeModal('promo-modal')" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+      </div>
+      <div class="px-6 py-5 space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Tên khuyến mãi <span class="text-red-500">*</span></label>
+            <input class="form-input" id="p-name" placeholder="VD: Early Bird 20%" />
+          </div>
+          <div>
+            <label class="form-label">Mã giảm giá (coupon)</label>
+            <input class="form-input font-mono uppercase" id="p-code" placeholder="VD: EARLYBIRD20" maxlength="20" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Loại giảm giá</label>
+            <select class="form-input" id="p-type">
+              <option value="pct">Giảm % tổng tiền phòng</option>
+              <option value="fixed">Giảm số tiền cố định</option>
+              <option value="free_night">Tặng đêm miễn phí</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Giá trị <span class="text-red-500">*</span></label>
+            <input class="form-input" id="p-value" type="number" min="0" placeholder="20" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Đặt phòng từ</label>
+            <input class="form-input" id="p-book-from" type="date" />
+          </div>
+          <div>
+            <label class="form-label">Đặt phòng đến</label>
+            <input class="form-input" id="p-book-to" type="date" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Nhận phòng từ</label>
+            <input class="form-input" id="p-stay-from" type="date" />
+          </div>
+          <div>
+            <label class="form-label">Nhận phòng đến</label>
+            <input class="form-input" id="p-stay-to" type="date" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Số đêm lưu trú tối thiểu</label>
+            <input class="form-input" id="p-min-nights" type="number" min="1" value="1" />
+          </div>
+          <div>
+            <label class="form-label">Giới hạn sử dụng</label>
+            <div class="flex gap-2 items-center">
+              <input class="form-input" id="p-limit" type="number" min="0" placeholder="100" />
+              <span class="text-xs text-gray-400 whitespace-nowrap">lượt (0 = không giới hạn)</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Mô tả ngắn</label>
+          <textarea class="form-input" id="p-desc" rows="2" style="resize:vertical;"
+            placeholder="Mô tả hiển thị cho khách hàng..."></textarea>
+        </div>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
+        <button onclick="closeModal('promo-modal')" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Hủy</button>
+        <button onclick="savePromo()" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#1e3a5f;">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Lưu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared/nav.js"></script>
+  <script>
+    window.ACTIVE_PAGE = 'rates';
+
+    // ── Mock data ──────────────────────────────────────────────
+    const BASE_PRICES = { STANDARD:800000, SUPERIOR:1100000, DELUXE:1500000, SUITE:2800000, FAMILY:2200000 };
+
+    let SEASONS = [
+      { id:1, name:'Lễ 30/4 - 1/5 2026', roomType:'ALL', from:'2026-04-28', to:'2026-05-02', adjType:'pct_up', adjVal:40, note:'Cao điểm nghỉ lễ', active:true },
+      { id:2, name:'Hè 2026',             roomType:'ALL', from:'2026-06-01', to:'2026-08-31', adjType:'pct_up', adjVal:20, note:'Mùa du lịch hè',  active:true },
+      { id:3, name:'Tết Âm lịch 2027',    roomType:'ALL', from:'2027-01-26', to:'2027-02-02', adjType:'pct_up', adjVal:60, note:'Cao điểm Tết',    active:true },
+      { id:4, name:'Off-season tháng 11', roomType:'ALL', from:'2026-11-01', to:'2026-11-30', adjType:'pct_dn', adjVal:15, note:'Giảm giá thấp vụ', active:true },
+      { id:5, name:'Giá Suite Tết',        roomType:'SUITE', from:'2027-01-26', to:'2027-02-02', adjType:'fixed', adjVal:6000000, note:'Override Suite dịp Tết', active:false },
+    ];
+    let nextSId = 6;
+    let editingSId = null;
+
+    let PROMOS = [
+      { id:1, name:'Early Bird 20%',    code:'EARLYBIRD20', type:'pct',       value:20, bookFrom:'2026-06-01', bookTo:'2026-07-31', stayFrom:'2026-08-01', stayTo:'2026-09-30', minNights:2, limit:200, used:47,  active:true,  desc:'Đặt trước ít nhất 30 ngày, lưu trú tháng 8-9.' },
+      { id:2, name:'Buy 2 Tặng 1 đêm',  code:'BUY2GET1',    type:'free_night',value:1,  bookFrom:'2026-07-01', bookTo:'2026-08-31', stayFrom:'2026-07-15', stayTo:'2026-09-15', minNights:3, limit:50,  used:12,  active:true,  desc:'Đặt 2 đêm, tặng miễn phí 1 đêm cuối tuần.' },
+      { id:3, name:'Giảm 300K',          code:'SAVE300',     type:'fixed',     value:300000, bookFrom:'2026-06-23', bookTo:'2026-07-10', stayFrom:'2026-06-23', stayTo:'2026-07-31', minNights:1, limit:100, used:83, active:true,  desc:'Giảm ngay 300.000đ cho mọi đặt phòng.' },
+      { id:4, name:'Flash Sale 30%',     code:'FLASH30',     type:'pct',       value:30, bookFrom:'2026-06-20', bookTo:'2026-06-22', stayFrom:'2026-06-20', stayTo:'2026-06-30', minNights:1, limit:30,  used:30, active:false, desc:'Flash sale 48 giờ đã kết thúc.' },
+    ];
+    let nextPId = 5;
+    let editingPId = null;
+
+    const CHANNELS = [
+      { id:1, name:'Giá trực tiếp (Walk-in)',   icon:'fa-door-open',    adj:0,   adjType:'none',   active:true,  color:'#1e3a5f' },
+      { id:2, name:'Đặt qua website',            icon:'fa-globe',        adj:0,   adjType:'none',   active:true,  color:'#2563eb' },
+      { id:3, name:'Booking.com',                icon:'fa-b',            adj:15,  adjType:'pct_up', active:true,  color:'#003580' },
+      { id:4, name:'Agoda',                      icon:'fa-a',            adj:18,  adjType:'pct_up', active:true,  color:'#e03a3c' },
+      { id:5, name:'Airbnb',                     icon:'fa-house',        adj:12,  adjType:'pct_up', active:false, color:'#ff5a5f' },
+      { id:6, name:'Đại lý lữ hành',             icon:'fa-suitcase',     adj:-10, adjType:'pct_dn', active:true,  color:'#16a34a' },
+    ];
+
+    const fmtDate = d => d ? d.split('-').reverse().join('/') : '—';
+    const fmtPrice = n => n >= 1000000 ? (n/1000000).toFixed(n%1000000===0?0:1)+'M' : n.toLocaleString('vi-VN');
+
+    // ── Tab switching ──────────────────────────────────────────
+    const TABS = ['seasonal','promo','channel','matrix'];
+    function switchTab(tab, btn) {
+      TABS.forEach(t => document.getElementById('tab-'+t).style.display = t===tab?'block':'none');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const labels = { seasonal:'Thêm giá theo mùa', promo:'Tạo khuyến mãi', channel:null, matrix:null };
+      const addBtn = document.getElementById('btn-add');
+      if (labels[tab]) {
+        addBtn.style.display = '';
+        document.getElementById('btn-add-label').textContent = labels[tab];
+        addBtn.onclick = tab==='seasonal' ? openRateModal : openPromoModal;
+      } else {
+        addBtn.style.display = 'none';
+      }
+      if (tab === 'matrix') renderMatrix();
+    }
+
+    // ── Seasonal ───────────────────────────────────────────────
+    function calcPrice(basePrice, adjType, adjVal) {
+      if (adjType === 'pct_up') return Math.round(basePrice * (1 + adjVal/100));
+      if (adjType === 'pct_dn') return Math.round(basePrice * (1 - adjVal/100));
+      return adjVal;
+    }
+    function adjText(adjType, adjVal) {
+      if (adjType === 'pct_up') return `<span class="text-red-600 font-semibold">+${adjVal}%</span>`;
+      if (adjType === 'pct_dn') return `<span class="text-green-600 font-semibold">-${adjVal}%</span>`;
+      return `<span class="text-purple-600 font-semibold">${fmtPrice(adjVal)} đ</span>`;
+    }
+
+    function renderSeasonal() {
+      const refPrice = BASE_PRICES.STANDARD;
+      document.getElementById('seasonal-list').innerHTML = SEASONS.map(s => {
+        const applied = s.roomType==='ALL' ? calcPrice(refPrice,s.adjType,s.adjVal) : calcPrice(BASE_PRICES[s.roomType]||refPrice,s.adjType,s.adjVal);
+        const roomLabel = s.roomType==='ALL' ? 'Tất cả' : s.roomType;
+        return `
+          <div class="rate-row">
+            <div>
+              <div class="font-medium text-gray-800 text-sm">${s.name}</div>
+              ${s.note ? `<div class="text-xs text-gray-400 mt-0.5">${s.note}</div>` : ''}
+            </div>
+            <div class="text-xs font-mono" style="color:#7c3aed;">${roomLabel}</div>
+            <div class="text-sm text-gray-600">${fmtDate(s.from)}</div>
+            <div class="text-sm text-gray-600">${fmtDate(s.to)}</div>
+            <div class="text-sm">${adjText(s.adjType, s.adjVal)}</div>
+            <div class="text-sm font-medium text-gray-800">${s.adjType==='fixed'?fmtPrice(s.adjVal):fmtPrice(applied)} đ<span class="text-xs text-gray-400 ml-1">(Standard)</span></div>
+            <div class="flex items-center gap-1">
+              <span class="status-badge ${s.active ? 'text-green-700' : 'text-gray-400'}"
+                    style="background:${s.active?'#f0fdf4':'#f1f5f9'};">
+                <i class="fa-solid fa-circle text-xs" style="font-size:6px;"></i>${s.active?'Áp dụng':'Tắt'}
+              </span>
+              <button onclick="openRateModal(${s.id})" class="ml-1 text-gray-400 hover:text-blue-500 px-1">
+                <i class="fa-solid fa-pen-to-square text-xs"></i>
+              </button>
+              <button onclick="deleteSeason(${s.id})" class="text-gray-400 hover:text-red-500 px-1">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="p-8 text-center text-sm text-gray-400">Chưa có giá theo mùa nào.</div>';
+    }
+
+    function openRateModal(id) {
+      editingSId = id || null;
+      document.getElementById('rate-error').classList.add('hidden');
+      if (id) {
+        const s = SEASONS.find(x => x.id===id);
+        document.getElementById('r-name').value = s.name;
+        document.getElementById('r-room-type').value = s.roomType;
+        document.getElementById('r-from').value = s.from;
+        document.getElementById('r-to').value = s.to;
+        document.getElementById('r-adj-type').value = s.adjType;
+        document.getElementById('r-adj-val').value = s.adjVal;
+        document.getElementById('r-note').value = s.note||'';
+      } else {
+        ['r-name','r-note'].forEach(x => document.getElementById(x).value='');
+        document.getElementById('r-room-type').value='ALL';
+        document.getElementById('r-adj-type').value='pct_up';
+        document.getElementById('r-adj-val').value=20;
+        document.getElementById('r-from').value='';
+        document.getElementById('r-to').value='';
+      }
+      updateAdjPreview();
+      document.getElementById('rate-modal').style.display='flex';
+    }
+
+    function updateAdjPreview() {
+      const type = document.getElementById('r-adj-type').value;
+      const val  = parseFloat(document.getElementById('r-adj-val').value)||0;
+      const labels = { pct_up:'Giá trị tăng (%)', pct_dn:'Giá trị giảm (%)', fixed:'Giá cố định (VND)' };
+      document.getElementById('r-adj-label').textContent = labels[type];
+      document.getElementById('r-adj-unit').textContent = type==='fixed' ? 'đ' : '%';
+      const ref = BASE_PRICES.STANDARD;
+      const result = calcPrice(ref, type, val);
+      const diff = result - ref;
+      const sign = diff >= 0 ? '+' : '';
+      document.getElementById('adj-preview').innerHTML = `
+        <span class="font-medium text-gray-700">Ví dụ Standard (${fmtPrice(ref)} đ):</span>
+        <span class="ml-2 font-bold" style="color:#1e3a5f;">${fmtPrice(result)} đ</span>
+        <span class="ml-2 text-xs ${diff>=0?'text-red-600':'text-green-600'}">(${sign}${fmtPrice(Math.abs(diff))} đ)</span>
+      `;
+    }
+
+    function saveRate() {
+      const name = document.getElementById('r-name').value.trim();
+      const from = document.getElementById('r-from').value;
+      const to   = document.getElementById('r-to').value;
+      const val  = parseFloat(document.getElementById('r-adj-val').value)||0;
+      if (!name || !from || !to || !val) {
+        document.getElementById('rate-error').classList.remove('hidden');
+        return;
+      }
+      const data = {
+        name, from, to, adjVal: val,
+        roomType: document.getElementById('r-room-type').value,
+        adjType:  document.getElementById('r-adj-type').value,
+        note:     document.getElementById('r-note').value.trim(),
+        active: true,
+      };
+      if (editingSId) {
+        const idx = SEASONS.findIndex(s => s.id===editingSId);
+        SEASONS[idx] = { ...SEASONS[idx], ...data };
+      } else {
+        SEASONS.push({ id:nextSId++, ...data });
+      }
+      renderSeasonal();
+      closeModal('rate-modal');
+    }
+
+    function deleteSeason(id) {
+      if (!confirm('Xóa giai đoạn giá này?')) return;
+      SEASONS = SEASONS.filter(s => s.id!==id);
+      renderSeasonal();
+    }
+
+    // ── Promos ─────────────────────────────────────────────────
+    function renderPromos() {
+      const typeLabels = { pct:'Giảm %', fixed:'Giảm cố định', free_night:'Tặng đêm' };
+      const typeColors = { pct:'#dc2626', fixed:'#7c3aed', free_night:'#16a34a' };
+      document.getElementById('promo-grid').innerHTML = PROMOS.map(p => {
+        const pct = p.limit ? Math.round(p.used/p.limit*100) : 0;
+        const expired = new Date(p.bookTo) < new Date();
+        return `
+          <div class="promo-card">
+            <div style="height:4px;background:${p.active&&!expired?typeColors[p.type]:'#cbd5e1'};"></div>
+            <div class="p-4">
+              <div class="flex items-start justify-between mb-2">
+                <div>
+                  <span class="text-xs font-mono font-bold px-2 py-0.5 rounded"
+                    style="background:${typeColors[p.type]}18;color:${typeColors[p.type]};">${p.code}</span>
+                  <div class="font-semibold text-gray-800 text-sm mt-1.5">${p.name}</div>
+                </div>
+                <span class="status-badge text-xs ${p.active&&!expired?'text-green-700':'text-gray-400'}"
+                  style="background:${p.active&&!expired?'#f0fdf4':'#f1f5f9'};">
+                  ${expired?'Hết hạn':p.active?'Hoạt động':'Tắt'}
+                </span>
+              </div>
+              <p class="text-xs text-gray-500 mb-3">${p.desc}</p>
+              <div class="text-2xl font-bold mb-2" style="color:${typeColors[p.type]};">
+                ${p.type==='pct'?`-${p.value}%`:p.type==='fixed'?'-'+fmtPrice(p.value)+' đ':'Tặng '+p.value+' đêm'}
+              </div>
+              <div class="space-y-1 text-xs text-gray-500 mb-3">
+                <div><i class="fa-solid fa-calendar-days mr-1"></i>Đặt: ${fmtDate(p.bookFrom)} → ${fmtDate(p.bookTo)}</div>
+                <div><i class="fa-solid fa-bed mr-1"></i>Nhận phòng: ${fmtDate(p.stayFrom)} → ${fmtDate(p.stayTo)}</div>
+                <div><i class="fa-solid fa-moon mr-1"></i>Tối thiểu ${p.minNights} đêm</div>
+              </div>
+              ${p.limit ? `
+                <div class="mb-3">
+                  <div class="flex justify-between text-xs text-gray-500 mb-1">
+                    <span>Đã dùng: ${p.used}/${p.limit} lượt</span>
+                    <span>${pct}%</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-gray-100">
+                    <div class="h-1.5 rounded-full transition-all" style="width:${pct}%;background:${typeColors[p.type]};"></div>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="flex gap-2 pt-2 border-t border-gray-100">
+                <button onclick="openPromoModal(${p.id})" class="flex-1 py-1.5 rounded-lg text-xs font-medium text-blue-600 hover:bg-blue-50 transition-colors">
+                  <i class="fa-solid fa-pen-to-square mr-1"></i>Sửa
+                </button>
+                <button onclick="deletePromo(${p.id})" class="flex-1 py-1.5 rounded-lg text-xs font-medium text-red-500 hover:bg-red-50 transition-colors">
+                  <i class="fa-solid fa-trash mr-1"></i>Xóa
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="col-span-3 py-12 text-center text-sm text-gray-400">Chưa có chương trình khuyến mãi nào.</div>';
+    }
+
+    function openPromoModal(id) {
+      editingPId = id||null;
+      if (id) {
+        const p = PROMOS.find(x => x.id===id);
+        document.getElementById('p-name').value = p.name;
+        document.getElementById('p-code').value = p.code;
+        document.getElementById('p-type').value = p.type;
+        document.getElementById('p-value').value = p.value;
+        document.getElementById('p-book-from').value = p.bookFrom;
+        document.getElementById('p-book-to').value = p.bookTo;
+        document.getElementById('p-stay-from').value = p.stayFrom;
+        document.getElementById('p-stay-to').value = p.stayTo;
+        document.getElementById('p-min-nights').value = p.minNights;
+        document.getElementById('p-limit').value = p.limit;
+        document.getElementById('p-desc').value = p.desc;
+      } else {
+        ['p-name','p-code','p-value','p-book-from','p-book-to','p-stay-from','p-stay-to','p-desc'].forEach(x=>document.getElementById(x).value='');
+        document.getElementById('p-min-nights').value=1;
+        document.getElementById('p-limit').value='';
+      }
+      document.getElementById('promo-modal').style.display='flex';
+    }
+    function savePromo() {
+      const name = document.getElementById('p-name').value.trim();
+      const val  = parseFloat(document.getElementById('p-value').value)||0;
+      if (!name||!val) return;
+      const data = {
+        name, val,
+        code:       document.getElementById('p-code').value.trim().toUpperCase(),
+        type:       document.getElementById('p-type').value,
+        value:      val,
+        bookFrom:   document.getElementById('p-book-from').value,
+        bookTo:     document.getElementById('p-book-to').value,
+        stayFrom:   document.getElementById('p-stay-from').value,
+        stayTo:     document.getElementById('p-stay-to').value,
+        minNights:  parseInt(document.getElementById('p-min-nights').value)||1,
+        limit:      parseInt(document.getElementById('p-limit').value)||0,
+        desc:       document.getElementById('p-desc').value.trim(),
+        used: 0, active: true,
+      };
+      if (editingPId) {
+        const idx = PROMOS.findIndex(p => p.id===editingPId);
+        PROMOS[idx] = { ...PROMOS[idx], ...data };
+      } else {
+        PROMOS.push({ id:nextPId++, ...data });
+      }
+      renderPromos();
+      closeModal('promo-modal');
+    }
+    function deletePromo(id) {
+      if (!confirm('Xóa khuyến mãi này?')) return;
+      PROMOS = PROMOS.filter(p => p.id!==id);
+      renderPromos();
+    }
+
+    // ── Channels ───────────────────────────────────────────────
+    function renderChannels() {
+      document.getElementById('channel-list').innerHTML = CHANNELS.map(ch => {
+        const ref = BASE_PRICES.STANDARD;
+        const price = ch.adjType==='none' ? ref : ch.adjType==='pct_up' ? Math.round(ref*(1+ch.adj/100)) : Math.round(ref*(1-Math.abs(ch.adj)/100));
+        const diff = price - ref;
+        const diffLabel = ch.adjType==='none' ? '<span class="text-gray-400">Giá gốc</span>'
+          : `<span class="${diff>0?'text-red-500':'text-green-600'}">${diff>0?'+':''} ${fmtPrice(Math.abs(diff))} đ (${ch.adj>0?'+':''}${ch.adj}%)</span>`;
+        return `
+          <div class="channel-row">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center"
+                   style="background:${ch.color}18;">
+                <i class="fa-solid ${ch.icon}" style="color:${ch.color};font-size:13px;"></i>
+              </div>
+              <div>
+                <div class="font-medium text-sm text-gray-800">${ch.name}</div>
+                <div class="text-xs text-gray-400 mt-0.5">Standard: ${fmtPrice(price)} đ / đêm &nbsp;${diffLabel}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="status-badge text-xs ${ch.active?'text-green-700':'text-gray-400'}"
+                    style="background:${ch.active?'#f0fdf4':'#f1f5f9'};">
+                ${ch.active?'Kích hoạt':'Tắt'}
+              </span>
+              <button class="text-xs text-blue-500 hover:underline">Cấu hình</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ── Price matrix ───────────────────────────────────────────
+    function renderMatrix() {
+      const [year, month] = document.getElementById('matrix-month').value.split('-').map(Number);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const types = Object.keys(BASE_PRICES);
+
+      // head
+      let headHTML = '<th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 sticky left-0 bg-gray-50">Loại phòng</th>';
+      for (let d=1; d<=daysInMonth; d++) {
+        const dow = new Date(year,month-1,d).getDay();
+        const isWE = dow===0||dow===6;
+        headHTML += `<th class="px-2 py-2 text-center text-xs font-medium ${isWE?'text-red-500':'text-gray-500'}" style="min-width:70px;">
+          ${d}<br><span style="font-weight:400;font-size:10px;">T${dow===0?'CN':dow+1}</span>
+        </th>`;
+      }
+      document.getElementById('matrix-head').innerHTML = headHTML;
+
+      // body
+      let bodyHTML = '';
+      types.forEach(type => {
+        const base = BASE_PRICES[type];
+        bodyHTML += `<tr class="border-t border-gray-100">
+          <td class="px-3 py-2 text-xs font-semibold sticky left-0 bg-white" style="color:#7c3aed;">${type}</td>`;
+        for (let d=1; d<=daysInMonth; d++) {
+          const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+          const dow = new Date(year,month-1,d).getDay();
+          const isWE = dow===0||dow===6;
+          // find active season
+          const season = SEASONS.find(s => s.active && dateStr>=s.from && dateStr<=s.to && (s.roomType==='ALL'||s.roomType===type));
+          let price = isWE ? Math.round(base*1.2) : base;
+          let bg = isWE ? '#fef9ec' : '#fff';
+          let textColor = '#374151';
+          if (season) {
+            price = calcPrice(price, season.adjType, season.adjVal);
+            bg = '#fef2f2'; textColor = '#b91c1c';
+          }
+          bodyHTML += `<td class="px-1 py-2 text-center text-xs" style="background:${bg};color:${textColor};">${fmtPrice(price)}</td>`;
+        }
+        bodyHTML += '</tr>';
+      });
+      document.getElementById('matrix-body').innerHTML = bodyHTML;
+    }
+
+    // ── Modal helpers ──────────────────────────────────────────
+    function closeModal(id) { document.getElementById(id).style.display='none'; }
+    function closeBD(e,id) { if(e.target.id===id) closeModal(id); }
+
+    // ── Init ───────────────────────────────────────────────────
+    renderSeasonal();
+    renderPromos();
+    renderChannels();
+  </script>
+</body>
+</html>

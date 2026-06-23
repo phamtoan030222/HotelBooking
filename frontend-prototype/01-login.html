@@ -141,6 +141,8 @@
         <span id="error-text">Tên đăng nhập hoặc mật khẩu không đúng.</span>
       </div>
 
+      <!-- ── Login view ──────────────────────────────────────── -->
+      <div id="login-view">
       <form id="login-form" novalidate>
 
         <!-- Username -->
@@ -229,6 +231,64 @@
         </button>
 
       </form>
+
+      <!-- Forgot password link -->
+      <div class="text-center mt-4">
+        <button type="button" onclick="showForgot()"
+          class="text-xs font-medium hover:underline" style="color:#2563eb;background:none;border:none;cursor:pointer;">
+          <i class="fa-solid fa-key mr-1"></i>Quên mật khẩu?
+        </button>
+      </div>
+
+      </div><!-- /login-view -->
+
+      <!-- ── Forgot password view ────────────────────────────── -->
+      <div id="forgot-view" style="display:none;">
+
+        <!-- Success state (hidden initially) -->
+        <div id="forgot-success" style="display:none;background:#f0fdf4;border:1px solid #86efac;"
+          class="rounded-xl p-5 text-center mb-4">
+          <div class="text-4xl mb-3">📧</div>
+          <div class="font-semibold text-gray-800 text-sm mb-1">Đã gửi hướng dẫn đặt lại mật khẩu!</div>
+          <div class="text-xs text-gray-500 mb-3">Kiểm tra email <strong id="forgot-sent-email"></strong> để tiếp tục.</div>
+          <div class="text-xs text-gray-400">Không nhận được? Kiểm tra thư mục Spam hoặc thử lại sau 60 giây.</div>
+        </div>
+
+        <!-- Forgot form (visible initially) -->
+        <div id="forgot-form-wrap">
+          <h2 class="text-lg font-semibold text-gray-800 mb-1">Quên mật khẩu?</h2>
+          <p class="text-sm text-gray-500 mb-5">Nhập email hoặc tên đăng nhập — chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.</p>
+
+          <div class="mb-5">
+            <label class="block text-sm font-medium text-gray-700 mb-1.5">
+              Email hoặc tên đăng nhập <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 pointer-events-none">
+                <i class="fa-regular fa-envelope text-sm"></i>
+              </span>
+              <input id="forgot-input" type="text" placeholder="VD: le_tan_01 hoặc user@hotel.com"
+                class="input-field w-full border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-gray-800 placeholder-gray-400" />
+            </div>
+            <p id="forgot-error" class="hidden mt-1.5 text-xs text-red-600">
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i>Vui lòng nhập email hoặc tên đăng nhập
+            </p>
+          </div>
+
+          <button type="button" onclick="submitForgot()" id="forgot-btn"
+            class="btn-login w-full rounded-lg py-3 text-sm font-bold text-gray-900 flex items-center justify-center gap-2 mb-4">
+            <span id="forgot-btn-text"><i class="fa-solid fa-paper-plane mr-1.5"></i>Gửi hướng dẫn</span>
+            <span id="forgot-btn-spinner" class="hidden"><span class="spinner"></span></span>
+          </button>
+        </div>
+
+        <div class="text-center">
+          <button type="button" onclick="showLogin()"
+            class="text-xs font-medium hover:underline" style="color:#2563eb;background:none;border:none;cursor:pointer;">
+            <i class="fa-solid fa-arrow-left mr-1"></i>Quay lại đăng nhập
+          </button>
+        </div>
+      </div><!-- /forgot-view -->
 
       <!-- Divider -->
       <div class="gold-divider my-6"></div>
@@ -408,6 +468,54 @@
     // ── Enter key on username focuses password ─────────────────
     document.getElementById('username').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') document.getElementById('password').focus();
+    });
+
+    // ── Forgot password flow ───────────────────────────────────
+    function showForgot() {
+      document.getElementById('login-view').style.display = 'none';
+      document.getElementById('forgot-view').style.display = 'block';
+      document.getElementById('forgot-input').value = '';
+      document.getElementById('forgot-error').classList.add('hidden');
+      document.getElementById('forgot-success').style.display = 'none';
+      document.getElementById('forgot-form-wrap').style.display = 'block';
+    }
+
+    function showLogin() {
+      document.getElementById('forgot-view').style.display = 'none';
+      document.getElementById('login-view').style.display = 'block';
+    }
+
+    function submitForgot() {
+      const val = document.getElementById('forgot-input').value.trim();
+      const errEl = document.getElementById('forgot-error');
+      if (!val) {
+        errEl.classList.remove('hidden');
+        document.getElementById('forgot-input').classList.add('border-red-400');
+        document.getElementById('forgot-input').classList.remove('border-gray-300');
+        return;
+      }
+      errEl.classList.add('hidden');
+      document.getElementById('forgot-input').classList.remove('border-red-400');
+      document.getElementById('forgot-input').classList.add('border-gray-300');
+
+      document.getElementById('forgot-btn-text').classList.add('hidden');
+      document.getElementById('forgot-btn-spinner').classList.remove('hidden');
+      document.getElementById('forgot-btn').disabled = true;
+
+      setTimeout(() => {
+        document.getElementById('forgot-btn-text').classList.remove('hidden');
+        document.getElementById('forgot-btn-spinner').classList.add('hidden');
+        document.getElementById('forgot-btn').disabled = false;
+        document.getElementById('forgot-sent-email').textContent = val;
+        document.getElementById('forgot-form-wrap').style.display = 'none';
+        document.getElementById('forgot-success').style.display = 'block';
+      }, 1200);
+    }
+
+    document.getElementById('forgot-input').addEventListener('input', () => {
+      document.getElementById('forgot-error').classList.add('hidden');
+      document.getElementById('forgot-input').classList.remove('border-red-400');
+      document.getElementById('forgot-input').classList.add('border-gray-300');
     });
   </script>
 </body>

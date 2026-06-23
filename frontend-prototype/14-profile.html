@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trang cá nhân — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    /* ── Profile avatar ──────────────────────────────────────── */
+    .profile-avatar {
+      width: 88px; height: 88px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px; font-weight: 800; color: #fff; flex-shrink: 0;
+      background: linear-gradient(135deg, #c9a84c 0%, #e8c86d 50%, #c9a84c 100%);
+      box-shadow: 0 4px 16px rgba(201,168,76,.4);
+      border: 3px solid rgba(255,255,255,.9);
+      text-shadow: 0 1px 3px rgba(0,0,0,.2);
+      letter-spacing: 1px;
+    }
+
+    /* ── Role badge ──────────────────────────────────────────── */
+    .role-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 12px; border-radius: 9999px;
+      font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    }
+
+    /* ── Stat info row ───────────────────────────────────────── */
+    .info-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 9px 0; border-bottom: 1px solid #f1f5f9;
+      font-size: 12px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .icon-col {
+      width: 28px; height: 28px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; flex-shrink: 0; margin-top: 1px;
+    }
+    .info-row .label { color: #94a3b8; font-size: 11px; margin-bottom: 1px; }
+    .info-row .value { color: #1e293b; font-weight: 600; font-size: 12px; }
+
+    /* ── Mini stat box ───────────────────────────────────────── */
+    .mini-stat {
+      flex: 1; text-align: center; padding: 12px 8px;
+      border-radius: 10px;
+    }
+    .mini-stat .ms-value { font-size: 22px; font-weight: 800; line-height: 1; }
+    .mini-stat .ms-label { font-size: 10px; color: #64748b; margin-top: 3px; font-weight: 500; }
+
+    /* ── Tabs ────────────────────────────────────────────────── */
+    .profile-tab {
+      padding: 10px 18px; font-size: 13px; font-weight: 600;
+      border: none; background: none; cursor: pointer;
+      color: #64748b; border-bottom: 2px solid transparent;
+      transition: all .15s; white-space: nowrap;
+    }
+    .profile-tab:hover { color: #1e3a5f; }
+    .profile-tab.active { color: #1e3a5f; border-bottom-color: #1e3a5f; }
+
+    /* ── Tab panels ─────────────────────────────────────────── */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Password field wrapper ──────────────────────────────── */
+    .pwd-field-wrap { position: relative; }
+    .pwd-field-wrap .form-control { padding-right: 40px; }
+    .pwd-toggle {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; color: #94a3b8;
+      font-size: 13px; padding: 4px; line-height: 1;
+      transition: color .15s;
+    }
+    .pwd-toggle:hover { color: #1e3a5f; }
+
+    /* ── Password strength meter ─────────────────────────────── */
+    .strength-bars { display: flex; gap: 4px; margin-top: 8px; }
+    .strength-bar {
+      height: 4px; flex: 1; border-radius: 9999px;
+      background: #e2e8f0; transition: background .3s;
+    }
+    .strength-label {
+      font-size: 11px; font-weight: 600; margin-top: 4px;
+      color: #94a3b8; transition: color .3s;
+    }
+
+    /* ── Activity feed ───────────────────────────────────────── */
+    .activity-item {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px 0; border-bottom: 1px solid #f8fafc;
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-icon {
+      width: 36px; height: 36px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; flex-shrink: 0;
+    }
+
+    /* ── Action badge (no dot) ───────────────────────────────── */
+    .action-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; padding: 2px 8px;
+      border-radius: 9999px; white-space: nowrap; text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .module-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 6px; white-space: nowrap; text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    /* ── Success banner ──────────────────────────────────────── */
+    .success-banner {
+      display: none; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: 10px;
+      background: #f0fdf4; border: 1px solid #86efac;
+      font-size: 13px; color: #166534; font-weight: 500;
+    }
+    .success-banner.show { display: flex; }
+
+    /* ── Quick link ──────────────────────────────────────────── */
+    .quick-link {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; color: #475569;
+      text-decoration: none; transition: all .15s;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+    }
+    .quick-link:hover {
+      background: rgba(30,58,95,.06); border-color: rgba(30,58,95,.2);
+      color: #1e3a5f;
+    }
+
+    /* ── Form disabled ───────────────────────────────────────── */
+    .form-control:disabled {
+      background: #f8fafc; color: #94a3b8; cursor: not-allowed;
+    }
+
+    /* ── Save btn saved state ─────────────────────────────────── */
+    .btn-saved {
+      background: linear-gradient(135deg, #16a34a, #22c55e) !important;
+      color: #fff !important;
+    }
+
+    /* ── Toast ────────────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: #1e293b; color: #fff;
+      padding: 12px 20px; border-radius: 10px;
+      font-size: 13px; font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2);
+      display: flex; align-items: center; gap: 10px;
+      z-index: 999; opacity: 0; transform: translateY(12px);
+      transition: opacity .25s, transform .25s; pointer-events: none;
+      max-width: 360px;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = '';</script>
+
+<!-- ── Data bootstrap ─────────────────────────────────────────── -->
+<script>
+  const currentUser = JSON.parse(
+    sessionStorage.getItem('hotel_user') ||
+    '{"name":"Nguyễn Văn An","role":"RECEPTIONIST","username":"le_tan_01"}'
+  );
+
+  const ROLE_DISPLAY = {
+    ADMIN:        'Quản trị viên',
+    MANAGER:      'Quản lý',
+    RECEPTIONIST: 'Lễ tân',
+  };
+
+  const PROFILE = {
+    id:                 'U003',
+    username:           currentUser.username || 'le_tan_01',
+    fullName:           currentUser.name     || 'Nguyễn Văn An',
+    email:              'letan01@hotelpms.vn',
+    phone:              '0923456789',
+    role:               currentUser.role     || 'RECEPTIONIST',
+    roleDisplay:        ROLE_DISPLAY[currentUser.role] || 'Lễ tân',
+    department:         'Lễ tân & Đặt phòng',
+    createdAt:          '10/02/2025',
+    lastLogin:          '23/06/2026 09:00:33',
+    lastPasswordChange: '01/03/2026',
+    loginCount:         247,
+    actionsToday:       12,
+  };
+
+  // Action / module style maps (shared with activity feed)
+  const ACTION_STYLE = {
+    'CREATE BOOKING': { bg:'#dcfce7', color:'#15803d', icon:'fa-calendar-plus' },
+    'UPDATE BOOKING': { bg:'#fff7ed', color:'#c2410c', icon:'fa-pen' },
+    'CHECKIN':        { bg:'#ede9fe', color:'#6d28d9', icon:'fa-right-to-bracket' },
+    'CHECKOUT':       { bg:'#fce7f3', color:'#be185d', icon:'fa-right-from-bracket' },
+    'UPDATE ROOM':    { bg:'#fef3c7', color:'#92400e', icon:'fa-door-open' },
+    'LOGIN':          { bg:'#d1fae5', color:'#065f46', icon:'fa-circle-user' },
+  };
+
+  const MODULE_STYLE = {
+    'BOOKING':  { bg:'#dbeafe', color:'#1d4ed8' },
+    'CHECKIN':  { bg:'#ede9fe', color:'#6d28d9' },
+    'CHECKOUT': { bg:'#fce7f3', color:'#be185d' },
+    'ROOM':     { bg:'#fef3c7', color:'#92400e' },
+    'SYSTEM':   { bg:'#d1fae5', color:'#065f46' },
+  };
+
+  const RECENT_ACTIVITIES = [
+    { ts: '23/06/2026 09:42', action: 'CREATE BOOKING', module: 'BOOKING',  detail: 'Tạo booking BK-20260623-0044' },
+    { ts: '23/06/2026 09:15', action: 'CREATE BOOKING', module: 'BOOKING',  detail: 'Tạo booking BK-20260623-0043' },
+    { ts: '23/06/2026 08:50', action: 'CREATE BOOKING', module: 'BOOKING',  detail: 'Tạo booking BK-20260623-0042' },
+    { ts: '23/06/2026 08:20', action: 'CHECKIN',        module: 'CHECKIN',  detail: 'Check-in đoàn STG-20260622-006' },
+    { ts: '22/06/2026 18:30', action: 'UPDATE ROOM',    module: 'ROOM',     detail: 'Cập nhật trạng thái phòng 305 → CLEANING' },
+    { ts: '22/06/2026 17:00', action: 'CREATE BOOKING', module: 'BOOKING',  detail: 'Tạo booking BK-20260622-0040' },
+    { ts: '22/06/2026 15:45', action: 'CHECKOUT',       module: 'CHECKOUT', detail: 'Check-out đoàn STG-20260620-003' },
+    { ts: '22/06/2026 09:00', action: 'LOGIN',          module: 'SYSTEM',   detail: 'Đăng nhập hệ thống từ 192.168.1.101' },
+  ];
+</script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+
+  <div class="main-area">
+
+    <!-- ── Topbar ───────────────────────────────────────────── -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-circle-user" style="color:var(--navy);font-size:18px;"></i>
+        <div>
+          <div style="font-weight:600;font-size:15px;color:var(--navy);">Trang cá nhân</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:1px;">Quản lý thông tin và bảo mật tài khoản</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <a href="02-dashboard.html" class="btn btn-ghost btn-sm">
+          <i class="fa-solid fa-arrow-left"></i> Quay lại
+        </a>
+      </div>
+    </div>
+
+    <!-- ── Page content ─────────────────────────────────────── -->
+    <div class="page-content">
+      <div style="display:flex;gap:20px;align-items:flex-start;">
+
+        <!-- ════════════════════════════════════════════════════
+             LEFT COLUMN — Profile card
+        ════════════════════════════════════════════════════ -->
+        <div style="width:280px;min-width:280px;display:flex;flex-direction:column;gap:16px;">
+
+          <!-- Profile identity card -->
+          <div class="card">
+            <!-- Top navy band -->
+            <div style="background:linear-gradient(135deg,#1e3a5f 0%,#2d5490 100%);
+                        border-radius:12px 12px 0 0;padding:24px 20px 40px;position:relative;overflow:hidden;">
+              <!-- Decorative circles -->
+              <div style="position:absolute;top:-20px;right:-20px;width:100px;height:100px;
+                          border-radius:50%;background:rgba(201,168,76,.12);"></div>
+              <div style="position:absolute;top:10px;right:20px;width:50px;height:50px;
+                          border-radius:50%;background:rgba(201,168,76,.08);"></div>
+              <div style="text-align:center;">
+                <div style="display:inline-block;position:relative;">
+                  <div class="profile-avatar" id="avatarEl"></div>
+                  <div style="position:absolute;bottom:2px;right:2px;width:20px;height:20px;
+                              background:#22c55e;border-radius:50%;border:2px solid #fff;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Identity info -->
+            <div style="padding:0 20px 20px;margin-top:-20px;text-align:center;">
+              <h2 id="profileName"
+                  style="font-size:16px;font-weight:800;color:#0f172a;margin:0 0 6px;line-height:1.3;"></h2>
+              <div style="margin-bottom:6px;">
+                <span id="profileRoleBadge" class="role-badge"></span>
+              </div>
+              <div style="font-size:12px;color:#94a3b8;font-family:monospace;">
+                @<span id="profileUsername"></span>
+              </div>
+              <div style="font-size:11px;color:#64748b;margin-top:3px;display:flex;align-items:center;justify-content:center;gap:4px;">
+                <i class="fa-solid fa-id-badge" style="font-size:10px;color:#94a3b8;"></i>
+                <span id="profileId"></span>
+              </div>
+            </div>
+
+            <div class="divider" style="margin:0 20px;"></div>
+
+            <!-- Info rows -->
+            <div style="padding:8px 20px 16px;">
+              <div class="info-row">
+                <div class="icon-col" style="background:#eff6ff;">
+                  <i class="fa-solid fa-calendar-plus" style="color:#3b82f6;"></i>
+                </div>
+                <div>
+                  <div class="label">Ngày tham gia</div>
+                  <div class="value" id="profileCreatedAt"></div>
+                </div>
+              </div>
+              <div class="info-row">
+                <div class="icon-col" style="background:#f0fdf4;">
+                  <i class="fa-solid fa-right-to-bracket" style="color:#16a34a;"></i>
+                </div>
+                <div>
+                  <div class="label">Lần đăng nhập cuối</div>
+                  <div class="value" id="profileLastLogin"></div>
+                </div>
+              </div>
+              <div class="info-row">
+                <div class="icon-col" style="background:#fff7ed;">
+                  <i class="fa-solid fa-key" style="color:#f59e0b;"></i>
+                </div>
+                <div>
+                  <div class="label">Đổi mật khẩu lần cuối</div>
+                  <div class="value" id="profileLastPwd"></div>
+                </div>
+              </div>
+              <div class="info-row" style="padding-bottom:0;">
+                <div class="icon-col" style="background:#f5f3ff;">
+                  <i class="fa-solid fa-building" style="color:#7c3aed;"></i>
+                </div>
+                <div>
+                  <div class="label">Phòng ban</div>
+                  <div class="value" id="profileDept"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mini stats -->
+          <div class="card" style="padding:16px;">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;">
+              Thống kê hoạt động
+            </div>
+            <div style="display:flex;gap:10px;">
+              <div class="mini-stat" style="background:rgba(30,58,95,.05);border:1px solid rgba(30,58,95,.1);">
+                <div class="ms-value" style="color:#1e3a5f;" id="profileLoginCount"></div>
+                <div class="ms-label">Lần đăng nhập</div>
+              </div>
+              <div class="mini-stat" style="background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.2);">
+                <div class="ms-value" style="color:#c9a84c;" id="profileActionsToday"></div>
+                <div class="ms-label">Hành động hôm nay</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick links (only for MANAGER / ADMIN) -->
+          <div class="card" id="quickLinksCard" style="padding:16px;display:none;">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;">
+              Liên kết nhanh
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <a href="13-users.html" class="quick-link">
+                <i class="fa-solid fa-users-gear" style="color:#1e3a5f;font-size:13px;"></i>
+                Quản lý người dùng
+                <i class="fa-solid fa-arrow-right" style="color:#94a3b8;font-size:10px;margin-left:auto;"></i>
+              </a>
+              <a href="15-audit-log.html" class="quick-link">
+                <i class="fa-solid fa-scroll" style="color:#7c3aed;font-size:13px;"></i>
+                Lịch sử hoạt động
+                <i class="fa-solid fa-arrow-right" style="color:#94a3b8;font-size:10px;margin-left:auto;"></i>
+              </a>
+            </div>
+          </div>
+
+        </div><!-- /left column -->
+
+        <!-- ════════════════════════════════════════════════════
+             RIGHT COLUMN — Tabs
+        ════════════════════════════════════════════════════ -->
+        <div style="flex:1;min-width:0;">
+
+          <!-- Tab nav -->
+          <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;">
+            <div style="display:flex;border-bottom:1px solid #e2e8f0;padding:0 4px;">
+              <button class="profile-tab active" data-tab="info" onclick="switchTab('info', this)">
+                <i class="fa-solid fa-user" style="margin-right:6px;font-size:12px;"></i>Thông tin cá nhân
+              </button>
+              <button class="profile-tab" data-tab="password" onclick="switchTab('password', this)">
+                <i class="fa-solid fa-lock" style="margin-right:6px;font-size:12px;"></i>Đổi mật khẩu
+              </button>
+              <button class="profile-tab" data-tab="activity" onclick="switchTab('activity', this)">
+                <i class="fa-solid fa-clock-rotate-left" style="margin-right:6px;font-size:12px;"></i>Hoạt động gần đây
+              </button>
+            </div>
+          </div>
+
+          <!-- ── Tab 1: Thông tin cá nhân ───────────────────── -->
+          <div class="tab-panel active" id="tab-info">
+            <div class="card">
+              <div class="card-header">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="width:32px;height:32px;border-radius:8px;background:rgba(30,58,95,.1);
+                              display:flex;align-items:center;justify-content:center;">
+                    <i class="fa-solid fa-user-pen" style="color:var(--navy);font-size:13px;"></i>
+                  </div>
+                  <div>
+                    <div class="card-title">Thông tin cá nhân</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:1px;">Cập nhật họ tên, email và số điện thoại</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-body">
+                <!-- Success banner -->
+                <div class="success-banner" id="infoSuccessBanner" style="margin-bottom:16px;">
+                  <i class="fa-solid fa-circle-check" style="font-size:16px;color:#16a34a;flex-shrink:0;"></i>
+                  <span>Đã lưu thông tin thành công!</span>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                  <!-- Họ và tên -->
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">
+                      Họ và tên <span class="req">*</span>
+                    </label>
+                    <input type="text" id="info-fullName" class="form-control"
+                           placeholder="Nguyễn Văn An" />
+                    <div class="form-error" id="err-info-fullName"></div>
+                  </div>
+
+                  <!-- Tên đăng nhập (disabled) -->
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Tên đăng nhập</label>
+                    <div style="position:relative;">
+                      <input type="text" id="info-username" class="form-control"
+                             disabled style="padding-right:36px;" />
+                      <i class="fa-solid fa-lock" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);
+                                                          color:#cbd5e1;font-size:11px;pointer-events:none;"></i>
+                    </div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
+                      <i class="fa-solid fa-circle-info" style="font-size:10px;"></i>
+                      Không thể thay đổi tên đăng nhập
+                    </div>
+                  </div>
+
+                  <!-- Email -->
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">
+                      Email <span class="req">*</span>
+                    </label>
+                    <input type="email" id="info-email" class="form-control"
+                           placeholder="user@hotelpms.vn" />
+                    <div class="form-error" id="err-info-email"></div>
+                  </div>
+
+                  <!-- Số điện thoại -->
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Số điện thoại</label>
+                    <input type="text" id="info-phone" class="form-control"
+                           placeholder="0901234567" />
+                  </div>
+
+                  <!-- Phòng ban (readonly) -->
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Phòng ban</label>
+                    <input type="text" id="info-dept" class="form-control" disabled />
+                  </div>
+
+                  <!-- Vai trò (disabled) -->
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Vai trò</label>
+                    <input type="text" id="info-role" class="form-control" disabled />
+                  </div>
+                </div>
+
+                <div style="margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;
+                            display:flex;justify-content:flex-end;">
+                  <button id="infoSaveBtn" class="btn btn-primary" onclick="saveInfo()"
+                          style="background:var(--navy);min-width:120px;">
+                    <i class="fa-solid fa-floppy-disk" id="infoSaveIcon"></i>
+                    <span id="infoSaveLabel">Lưu thay đổi</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div><!-- /tab-info -->
+
+          <!-- ── Tab 2: Đổi mật khẩu ──────────────────────── -->
+          <div class="tab-panel" id="tab-password">
+            <div class="card">
+              <div class="card-header">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="width:32px;height:32px;border-radius:8px;background:rgba(234,179,8,.12);
+                              display:flex;align-items:center;justify-content:center;">
+                    <i class="fa-solid fa-shield-halved" style="color:#ca8a04;font-size:13px;"></i>
+                  </div>
+                  <div>
+                    <div class="card-title">Đổi mật khẩu</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:1px;">Cập nhật mật khẩu để bảo mật tài khoản</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-body" style="max-width:500px;">
+
+                <!-- Success countdown banner -->
+                <div id="pwdSuccessBanner" class="success-banner" style="margin-bottom:16px;">
+                  <i class="fa-solid fa-circle-check" style="font-size:16px;color:#16a34a;flex-shrink:0;"></i>
+                  <div>
+                    <div style="font-weight:600;">Đổi mật khẩu thành công!</div>
+                    <div style="font-size:12px;margin-top:2px;">
+                      Vui lòng đăng nhập lại. Chuyển hướng sau
+                      <strong id="pwdCountdown">5</strong> giây...
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Security tip -->
+                <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;
+                            padding:10px 14px;margin-bottom:18px;display:flex;gap:10px;align-items:flex-start;">
+                  <i class="fa-solid fa-circle-info" style="color:#d97706;margin-top:1px;font-size:13px;flex-shrink:0;"></i>
+                  <div style="font-size:12px;color:#92400e;line-height:1.5;">
+                    Mật khẩu mới phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ số và ký tự đặc biệt.
+                    Mật khẩu demo hợp lệ: <code style="background:#fef3c7;padding:1px 5px;border-radius:4px;font-family:monospace;">demo123</code>
+                  </div>
+                </div>
+
+                <!-- Mật khẩu hiện tại -->
+                <div class="form-group">
+                  <label class="form-label">
+                    Mật khẩu hiện tại <span class="req">*</span>
+                  </label>
+                  <div class="pwd-field-wrap">
+                    <input type="password" id="pwd-current" class="form-control"
+                           placeholder="Nhập mật khẩu hiện tại"
+                           oninput="clearPwdError('pwd-current','err-pwd-current')" />
+                    <button class="pwd-toggle" type="button" onclick="togglePwd('pwd-current', this)">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
+                  <div class="form-error" id="err-pwd-current"></div>
+                </div>
+
+                <!-- Mật khẩu mới -->
+                <div class="form-group">
+                  <label class="form-label">
+                    Mật khẩu mới <span class="req">*</span>
+                  </label>
+                  <div class="pwd-field-wrap">
+                    <input type="password" id="pwd-new" class="form-control"
+                           placeholder="Tối thiểu 8 ký tự"
+                           oninput="onNewPwdInput(); clearPwdError('pwd-new','err-pwd-new')" />
+                    <button class="pwd-toggle" type="button" onclick="togglePwd('pwd-new', this)">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
+                  <!-- Strength meter -->
+                  <div class="strength-bars" id="strengthBars">
+                    <div class="strength-bar" id="sbar1"></div>
+                    <div class="strength-bar" id="sbar2"></div>
+                    <div class="strength-bar" id="sbar3"></div>
+                    <div class="strength-bar" id="sbar4"></div>
+                  </div>
+                  <div class="strength-label" id="strengthLabel">Nhập mật khẩu mới để kiểm tra độ mạnh</div>
+                  <div class="form-error" id="err-pwd-new"></div>
+                </div>
+
+                <!-- Xác nhận mật khẩu -->
+                <div class="form-group">
+                  <label class="form-label">
+                    Xác nhận mật khẩu <span class="req">*</span>
+                  </label>
+                  <div class="pwd-field-wrap">
+                    <input type="password" id="pwd-confirm" class="form-control"
+                           placeholder="Nhập lại mật khẩu mới"
+                           oninput="clearPwdError('pwd-confirm','err-pwd-confirm')" />
+                    <button class="pwd-toggle" type="button" onclick="togglePwd('pwd-confirm', this)">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
+                  <div class="form-error" id="err-pwd-confirm"></div>
+                </div>
+
+                <!-- Requirements checklist -->
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:4px;">
+                  <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">
+                    Yêu cầu mật khẩu
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                    <div id="req-length"  class="req-item" style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;">
+                      <i class="fa-solid fa-circle-minus" style="font-size:10px;"></i> Ít nhất 8 ký tự
+                    </div>
+                    <div id="req-upper"   class="req-item" style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;">
+                      <i class="fa-solid fa-circle-minus" style="font-size:10px;"></i> Có chữ hoa (A-Z)
+                    </div>
+                    <div id="req-number"  class="req-item" style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;">
+                      <i class="fa-solid fa-circle-minus" style="font-size:10px;"></i> Có chữ số (0-9)
+                    </div>
+                    <div id="req-special" class="req-item" style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;">
+                      <i class="fa-solid fa-circle-minus" style="font-size:10px;"></i> Có ký tự đặc biệt
+                    </div>
+                  </div>
+                </div>
+
+                <div style="margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;
+                            display:flex;justify-content:flex-end;gap:10px;">
+                  <button class="btn btn-ghost" onclick="resetPwdForm()">
+                    <i class="fa-solid fa-rotate-left"></i> Đặt lại
+                  </button>
+                  <button class="btn" onclick="changePassword()"
+                          style="background:linear-gradient(135deg,#1e3a5f,#2d5490);color:#fff;min-width:150px;">
+                    <i class="fa-solid fa-shield-halved"></i> Đổi mật khẩu
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div><!-- /tab-password -->
+
+          <!-- ── Tab 3: Hoạt động gần đây ─────────────────── -->
+          <div class="tab-panel" id="tab-activity">
+            <div class="card">
+              <div class="card-header">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="width:32px;height:32px;border-radius:8px;background:#ede9fe;
+                              display:flex;align-items:center;justify-content:center;">
+                    <i class="fa-solid fa-clock-rotate-left" style="color:#6d28d9;font-size:13px;"></i>
+                  </div>
+                  <div>
+                    <div class="card-title">Hoạt động gần đây</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:1px;">8 hành động mới nhất của tài khoản</div>
+                  </div>
+                </div>
+                <a href="15-audit-log.html"
+                   style="font-size:12px;font-weight:600;color:#1e3a5f;text-decoration:none;
+                          display:flex;align-items:center;gap:5px;padding:5px 10px;
+                          border-radius:7px;background:#f8fafc;border:1px solid #e2e8f0;
+                          transition:all .15s;"
+                   onmouseover="this.style.background='rgba(30,58,95,.06)'"
+                   onmouseout="this.style.background='#f8fafc'">
+                  Xem toàn bộ lịch sử
+                  <i class="fa-solid fa-arrow-right" style="font-size:10px;"></i>
+                </a>
+              </div>
+              <div class="card-body" id="activityFeed" style="padding-top:8px;"></div>
+            </div>
+          </div><!-- /tab-activity -->
+
+        </div><!-- /right column -->
+      </div><!-- /two-col row -->
+    </div><!-- /page-content -->
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+<!-- Toast -->
+<div id="toast">
+  <i id="toastIcon" class="fa-solid fa-circle-check" style="color:#22c55e;flex-shrink:0;"></i>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+/* ============================================================
+   Helpers
+   ============================================================ */
+function getInitials(name) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function validateEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function showError(inputId, errId, msg) {
+  const inp = document.getElementById(inputId);
+  const err = document.getElementById(errId);
+  if (inp) inp.classList.add('error');
+  if (err) { err.textContent = msg; err.classList.add('show'); }
+}
+
+function clearError(inputId, errId) {
+  const inp = document.getElementById(inputId);
+  const err = document.getElementById(errId);
+  if (inp) inp.classList.remove('error');
+  if (err) { err.textContent = ''; err.classList.remove('show'); }
+}
+
+function clearPwdError(inputId, errId) {
+  clearError(inputId, errId);
+}
+
+let _toastTimer = null;
+function showToast(msg, type) {
+  const el = document.getElementById('toast');
+  const icon = document.getElementById('toastIcon');
+  const msgEl = document.getElementById('toastMsg');
+  const MAP = {
+    success: { cls: 'fa-circle-check',        color: '#22c55e' },
+    error:   { cls: 'fa-circle-xmark',         color: '#ef4444' },
+    warning: { cls: 'fa-triangle-exclamation', color: '#f59e0b' },
+    info:    { cls: 'fa-circle-info',          color: '#60a5fa' },
+  };
+  const cfg = MAP[type] || MAP.success;
+  icon.className = `fa-solid ${cfg.cls}`;
+  icon.style.color = cfg.color;
+  msgEl.textContent = msg;
+  el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* ============================================================
+   Tab switching
+   ============================================================ */
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.profile-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ============================================================
+   Init — populate profile data
+   ============================================================ */
+function initProfile() {
+  // Avatar
+  const initials = getInitials(PROFILE.fullName);
+  document.getElementById('avatarEl').textContent = initials;
+
+  // Identity
+  document.getElementById('profileName').textContent = PROFILE.fullName;
+  document.getElementById('profileUsername').textContent = PROFILE.username;
+  document.getElementById('profileId').textContent = 'ID: ' + PROFILE.id;
+
+  // Role badge
+  const roleBadgeEl = document.getElementById('profileRoleBadge');
+  const ROLE_BADGE_STYLE = {
+    ADMIN:        { bg: 'rgba(220,38,38,.12)',  color: '#b91c1c',   icon: 'fa-crown' },
+    MANAGER:      { bg: 'rgba(124,58,237,.12)', color: '#6d28d9',   icon: 'fa-user-tie' },
+    RECEPTIONIST: { bg: 'rgba(37,99,235,.12)',  color: '#1d4ed8',   icon: 'fa-user-tag' },
+  };
+  const rs = ROLE_BADGE_STYLE[PROFILE.role] || { bg: '#f1f5f9', color: '#64748b', icon: 'fa-user' };
+  roleBadgeEl.style.background = rs.bg;
+  roleBadgeEl.style.color = rs.color;
+  roleBadgeEl.innerHTML =
+    `<i class="fa-solid ${rs.icon}" style="font-size:10px;"></i>${PROFILE.roleDisplay || PROFILE.role}`;
+
+  // Info rows
+  document.getElementById('profileCreatedAt').textContent  = PROFILE.createdAt;
+  document.getElementById('profileLastLogin').textContent  = PROFILE.lastLogin;
+  document.getElementById('profileLastPwd').textContent    = PROFILE.lastPasswordChange;
+  document.getElementById('profileDept').textContent       = PROFILE.department;
+
+  // Mini stats
+  document.getElementById('profileLoginCount').textContent   = PROFILE.loginCount;
+  document.getElementById('profileActionsToday').textContent = PROFILE.actionsToday;
+
+  // Quick links: only MANAGER or ADMIN
+  if (PROFILE.role === 'MANAGER' || PROFILE.role === 'ADMIN') {
+    document.getElementById('quickLinksCard').style.display = 'block';
+  }
+
+  // Tab 1 form pre-fill
+  document.getElementById('info-fullName').value = PROFILE.fullName;
+  document.getElementById('info-username').value = PROFILE.username;
+  document.getElementById('info-email').value    = PROFILE.email;
+  document.getElementById('info-phone').value    = PROFILE.phone;
+  document.getElementById('info-dept').value     = PROFILE.department;
+  document.getElementById('info-role').value     = PROFILE.roleDisplay + ' (' + PROFILE.role + ')';
+
+  // Activity feed
+  renderActivityFeed();
+}
+
+/* ============================================================
+   Tab 1 — Save personal info
+   ============================================================ */
+function saveInfo() {
+  // Clear previous errors
+  clearError('info-fullName', 'err-info-fullName');
+  clearError('info-email',    'err-info-email');
+
+  const name  = document.getElementById('info-fullName').value.trim();
+  const email = document.getElementById('info-email').value.trim();
+  let valid = true;
+
+  if (!name) {
+    showError('info-fullName', 'err-info-fullName', 'Họ và tên không được để trống');
+    valid = false;
+  }
+  if (!email) {
+    showError('info-email', 'err-info-email', 'Email không được để trống');
+    valid = false;
+  } else if (!validateEmail(email)) {
+    showError('info-email', 'err-info-email', 'Email không đúng định dạng (vd: user@domain.com)');
+    valid = false;
+  }
+  if (!valid) return;
+
+  // Update in-memory profile
+  PROFILE.fullName = name;
+  PROFILE.email    = email;
+  PROFILE.phone    = document.getElementById('info-phone').value.trim();
+
+  // Update sidebar display name
+  const sidebarName = currentUser;
+  sidebarName.name = name;
+  sessionStorage.setItem('hotel_user', JSON.stringify(sidebarName));
+
+  // Refresh avatar + name in left panel
+  document.getElementById('profileName').textContent  = name;
+  document.getElementById('avatarEl').textContent     = getInitials(name);
+
+  // Show success banner (2s)
+  const banner = document.getElementById('infoSuccessBanner');
+  banner.classList.add('show');
+
+  // Save button "Đã lưu!" state
+  const btn   = document.getElementById('infoSaveBtn');
+  const icon  = document.getElementById('infoSaveIcon');
+  const label = document.getElementById('infoSaveLabel');
+  btn.classList.add('btn-saved');
+  icon.className  = 'fa-solid fa-check';
+  label.textContent = 'Đã lưu!';
+
+  setTimeout(() => {
+    banner.classList.remove('show');
+    btn.classList.remove('btn-saved');
+    icon.className  = 'fa-solid fa-floppy-disk';
+    label.textContent = 'Lưu thay đổi';
+    btn.style.background = '';
+  }, 2000);
+
+  showToast('Cập nhật thông tin thành công', 'success');
+}
+
+/* ============================================================
+   Tab 2 — Password strength
+   ============================================================ */
+const STRENGTH_CFG = [
+  null, // index 0 unused
+  { colors: ['#ef4444','#e2e8f0','#e2e8f0','#e2e8f0'], label: 'Yếu',      labelColor: '#ef4444' },
+  { colors: ['#f97316','#f97316','#e2e8f0','#e2e8f0'], label: 'Trung bình', labelColor: '#f97316' },
+  { colors: ['#84cc16','#84cc16','#84cc16','#e2e8f0'], label: 'Mạnh',      labelColor: '#84cc16' },
+  { colors: ['#16a34a','#16a34a','#16a34a','#16a34a'], label: 'Rất mạnh',  labelColor: '#16a34a' },
+];
+
+function calcStrength(pwd) {
+  if (!pwd) return 0;
+  let score = 0;
+  if (pwd.length >= 8)                    score++;
+  if (/[A-Z]/.test(pwd))                  score++;
+  if (/[0-9]/.test(pwd))                  score++;
+  if (/[^A-Za-z0-9]/.test(pwd))           score++;
+  return score;
+}
+
+function updateRequirementItem(id, passed) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const icon = el.querySelector('i');
+  if (passed) {
+    el.style.color = '#16a34a';
+    icon.className = 'fa-solid fa-circle-check';
+    icon.style.fontSize = '10px';
+  } else {
+    el.style.color = '#94a3b8';
+    icon.className = 'fa-solid fa-circle-minus';
+    icon.style.fontSize = '10px';
+  }
+}
+
+function onNewPwdInput() {
+  const pwd = document.getElementById('pwd-new').value;
+  const score = calcStrength(pwd);
+
+  // Update bars
+  const bars = [document.getElementById('sbar1'), document.getElementById('sbar2'),
+                document.getElementById('sbar3'), document.getElementById('sbar4')];
+
+  if (!pwd) {
+    bars.forEach(b => b.style.background = '#e2e8f0');
+    document.getElementById('strengthLabel').textContent = 'Nhập mật khẩu mới để kiểm tra độ mạnh';
+    document.getElementById('strengthLabel').style.color = '#94a3b8';
+    updateRequirementItem('req-length',  false);
+    updateRequirementItem('req-upper',   false);
+    updateRequirementItem('req-number',  false);
+    updateRequirementItem('req-special', false);
+    return;
+  }
+
+  const cfg = STRENGTH_CFG[score] || STRENGTH_CFG[1];
+  cfg.colors.forEach((c, i) => { bars[i].style.background = c; });
+  document.getElementById('strengthLabel').textContent = 'Độ mạnh: ' + cfg.label;
+  document.getElementById('strengthLabel').style.color = cfg.labelColor;
+
+  // Requirements
+  updateRequirementItem('req-length',  pwd.length >= 8);
+  updateRequirementItem('req-upper',   /[A-Z]/.test(pwd));
+  updateRequirementItem('req-number',  /[0-9]/.test(pwd));
+  updateRequirementItem('req-special', /[^A-Za-z0-9]/.test(pwd));
+}
+
+function togglePwd(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  const icon = btn.querySelector('i');
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    icon.className = 'fa-regular fa-eye-slash';
+  } else {
+    inp.type = 'password';
+    icon.className = 'fa-regular fa-eye';
+  }
+}
+
+function resetPwdForm() {
+  ['pwd-current','pwd-new','pwd-confirm'].forEach(id => {
+    const inp = document.getElementById(id);
+    inp.value = '';
+    inp.type  = 'password';
+    inp.classList.remove('error');
+    inp.closest('.pwd-field-wrap').querySelector('.pwd-toggle i').className = 'fa-regular fa-eye';
+  });
+  ['err-pwd-current','err-pwd-new','err-pwd-confirm'].forEach(id => {
+    const el = document.getElementById(id);
+    el.textContent = ''; el.classList.remove('show');
+  });
+  onNewPwdInput(); // reset meter
+  document.getElementById('pwdSuccessBanner').classList.remove('show');
+}
+
+let _pwdCountdownTimer = null;
+function changePassword() {
+  // Clear errors
+  ['pwd-current','pwd-new','pwd-confirm'].forEach(id => {
+    clearError(id, 'err-' + id);
+  });
+
+  const current = document.getElementById('pwd-current').value;
+  const newPwd  = document.getElementById('pwd-new').value;
+  const confirm = document.getElementById('pwd-confirm').value;
+  let valid = true;
+
+  if (!current) {
+    showError('pwd-current', 'err-pwd-current', 'Vui lòng nhập mật khẩu hiện tại');
+    valid = false;
+  } else if (current !== 'demo123') {
+    showError('pwd-current', 'err-pwd-current', 'Mật khẩu hiện tại không chính xác');
+    valid = false;
+  }
+
+  if (!newPwd) {
+    showError('pwd-new', 'err-pwd-new', 'Vui lòng nhập mật khẩu mới');
+    valid = false;
+  } else if (newPwd === current) {
+    showError('pwd-new', 'err-pwd-new', 'Mật khẩu mới phải khác mật khẩu hiện tại');
+    valid = false;
+  } else {
+    const score = calcStrength(newPwd);
+    if (score < 2) {
+      showError('pwd-new', 'err-pwd-new', 'Mật khẩu quá yếu — cần ít nhất độ mạnh "Trung bình"');
+      valid = false;
+    }
+  }
+
+  if (!confirm) {
+    showError('pwd-confirm', 'err-pwd-confirm', 'Vui lòng xác nhận mật khẩu mới');
+    valid = false;
+  } else if (confirm !== newPwd) {
+    showError('pwd-confirm', 'err-pwd-confirm', 'Xác nhận mật khẩu không khớp');
+    valid = false;
+  }
+
+  if (!valid) return;
+
+  // Success — show banner and start countdown
+  const banner = document.getElementById('pwdSuccessBanner');
+  banner.classList.add('show');
+
+  // Disable form fields
+  ['pwd-current','pwd-new','pwd-confirm'].forEach(id => {
+    document.getElementById(id).disabled = true;
+  });
+
+  let remaining = 5;
+  document.getElementById('pwdCountdown').textContent = remaining;
+  if (_pwdCountdownTimer) clearInterval(_pwdCountdownTimer);
+  _pwdCountdownTimer = setInterval(() => {
+    remaining--;
+    document.getElementById('pwdCountdown').textContent = remaining;
+    if (remaining <= 0) {
+      clearInterval(_pwdCountdownTimer);
+      window.location.href = '01-login.html';
+    }
+  }, 1000);
+}
+
+/* ============================================================
+   Tab 3 — Activity feed
+   ============================================================ */
+function renderActivityFeed() {
+  const container = document.getElementById('activityFeed');
+
+  const html = RECENT_ACTIVITIES.map(item => {
+    const aStyle = ACTION_STYLE[item.action] || { bg: '#f1f5f9', color: '#64748b', icon: 'fa-circle' };
+    const mStyle = MODULE_STYLE[item.module]  || { bg: '#f1f5f9', color: '#475569' };
+
+    // Time parts
+    const timeParts = item.ts.split(' ');
+    const timeStr = timeParts[1] || '';
+    const dateStr = timeParts[0] || '';
+
+    return `
+      <div class="activity-item">
+        <!-- Icon -->
+        <div class="activity-icon" style="background:${aStyle.bg};">
+          <i class="fa-solid ${aStyle.icon}" style="color:${aStyle.color};"></i>
+        </div>
+
+        <!-- Content -->
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="action-badge" style="background:${aStyle.bg};color:${aStyle.color};">
+              <i class="fa-solid ${aStyle.icon}" style="font-size:9px;"></i>
+              ${item.action}
+            </span>
+            <span class="module-tag" style="background:${mStyle.bg};color:${mStyle.color};">
+              ${item.module}
+            </span>
+          </div>
+          <div style="font-size:13px;color:#1e293b;font-weight:500;line-height:1.4;">
+            ${item.detail}
+          </div>
+        </div>
+
+        <!-- Timestamp -->
+        <div style="flex-shrink:0;text-align:right;">
+          <div style="font-size:12px;font-weight:700;color:#374151;">${timeStr}</div>
+          <div style="font-size:11px;color:#94a3b8;">${dateStr}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = html;
+}
+
+/* ============================================================
+   Bootstrap
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', initProfile);
+</script>
+
+<script src="shared/nav.js"></script>
+</body>
+</html>

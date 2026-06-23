@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vai trò & Phân quyền — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    /* Role cards */
+    .role-card {
+      border: 2px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;
+      cursor: pointer; transition: all .15s; background: #fff;
+    }
+    .role-card:hover { border-color: #94a3b8; background: #f8fafc; }
+    .role-card.active { border-color: var(--navy); background: #f0f4fa; }
+    .role-card.active .role-name { color: var(--navy); }
+
+    /* Permission tree */
+    .perm-group {
+      border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin-bottom: 12px;
+    }
+    .perm-group-header {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+      background: #f8fafc; border-bottom: 1px solid #e2e8f0; cursor: pointer;
+    }
+    .perm-group-header:hover { background: #f1f5f9; }
+    .perm-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 36px;
+      border-bottom: 1px solid #f8fafc; font-size: 13px;
+    }
+    .perm-item:last-child { border-bottom: none; }
+    .perm-item:hover { background: #f8fafc; }
+    .perm-check {
+      width: 16px; height: 16px; accent-color: var(--navy); cursor: pointer; flex-shrink: 0;
+    }
+    .perm-group-check {
+      width: 16px; height: 16px; accent-color: var(--navy); cursor: pointer; flex-shrink: 0;
+    }
+    .method-badge {
+      font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+      white-space: nowrap; font-family: monospace;
+    }
+    .m-get    { background: #dcfce7; color: #15803d; }
+    .m-post   { background: #dbeafe; color: #1d4ed8; }
+    .m-put    { background: #fff7ed; color: #c2410c; }
+    .m-delete { background: #fee2e2; color: #dc2626; }
+    .m-patch  { background: #fdf4ff; color: #9333ea; }
+
+    /* Perm section tabs */
+    .perm-tab { padding: 6px 14px; font-size: 12px; font-weight: 600; border: none;
+      background: none; cursor: pointer; border-bottom: 2px solid transparent; color: #64748b; }
+    .perm-tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+
+    /* Count badge on role card */
+    .perm-count { font-size: 11px; background: #e2e8f0; border-radius: 9999px;
+      padding: 1px 8px; color: #475569; font-weight: 600; }
+    .role-card.active .perm-count { background: rgba(30,58,95,.12); color: var(--navy); }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = 'roles';</script>
+<script src="shared/nav.js"></script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+  <div class="main-area">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-user-shield" style="color:var(--navy);font-size:18px;"></i>
+        <span style="font-weight:600;font-size:16px;color:var(--navy);">Vai trò & Phân quyền</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" onclick="openRoleModal(null)" style="font-size:13px;">
+          <i class="fa-solid fa-plus"></i> Thêm vai trò
+        </button>
+      </div>
+    </div>
+
+    <!-- Split layout -->
+    <div style="flex:1;display:flex;overflow:hidden;">
+
+      <!-- LEFT: Role list -->
+      <div style="width:280px;min-width:280px;border-right:1px solid #e2e8f0;background:#fafbfc;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">
+          DANH SÁCH VAI TRÒ
+        </div>
+        <div id="roleList"></div>
+      </div>
+
+      <!-- RIGHT: Permission assignment -->
+      <div style="flex:1;overflow-y:auto;padding:20px 24px;">
+
+        <!-- Header (changes by selected role) -->
+        <div id="permHeader" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+          <div>
+            <div style="font-size:16px;font-weight:700;color:var(--navy);" id="permRoleName">
+              Chọn vai trò để phân quyền
+            </div>
+            <div style="font-size:12px;color:#64748b;margin-top:2px;" id="permRoleDesc"></div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" onclick="selectAll()" id="btnSelectAll" style="font-size:12px;display:none;">
+              <i class="fa-solid fa-check-double"></i> Chọn tất cả
+            </button>
+            <button class="btn btn-outline" onclick="clearAll()" id="btnClearAll" style="font-size:12px;display:none;">
+              <i class="fa-solid fa-xmark"></i> Bỏ tất cả
+            </button>
+            <button class="btn btn-primary" onclick="savePermissions()" id="btnSave" style="font-size:13px;display:none;">
+              <i class="fa-solid fa-floppy-disk"></i> Lưu phân quyền
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary bar (only when role selected) -->
+        <div id="permSummary" style="display:none;background:#f0f4fa;border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
+          <div style="font-size:12px;color:#64748b;">
+            MENU đã chọn: <strong style="color:var(--navy);" id="summMenu">0</strong>
+          </div>
+          <div style="font-size:12px;color:#64748b;">
+            API đã chọn: <strong style="color:var(--navy);" id="summApi">0</strong>
+          </div>
+          <div style="font-size:12px;color:#64748b;">
+            Tổng: <strong style="color:var(--navy);" id="summTotal">0</strong> / <span id="summMax"></span> quyền
+          </div>
+        </div>
+
+        <!-- Perm type tabs -->
+        <div id="permTabs" style="display:none;border-bottom:1px solid #e2e8f0;margin-bottom:14px;">
+          <button class="perm-tab active" id="ptab-menu" onclick="switchPermTab('menu')">
+            <i class="fa-solid fa-sitemap" style="margin-right:5px;font-size:11px;"></i>MENU
+          </button>
+          <button class="perm-tab" id="ptab-api" onclick="switchPermTab('api')">
+            <i class="fa-solid fa-plug" style="margin-right:5px;font-size:11px;"></i>API
+          </button>
+        </div>
+
+        <!-- Permission trees -->
+        <div id="permTreeMenu"></div>
+        <div id="permTreeApi"  style="display:none;"></div>
+
+        <!-- Placeholder when no role selected -->
+        <div id="permPlaceholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;color:#94a3b8;">
+          <i class="fa-solid fa-user-shield" style="font-size:48px;opacity:.2;margin-bottom:16px;"></i>
+          <div style="font-size:15px;font-weight:500;">Chọn một vai trò ở danh sách bên trái</div>
+          <div style="font-size:13px;margin-top:6px;">để xem và chỉnh sửa phân quyền</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Role add/edit modal -->
+<div id="roleModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:460px;">
+    <div class="modal-header">
+      <h3 class="modal-title" id="roleModalTitle">
+        <i class="fa-solid fa-plus-circle" style="color:var(--gold);"></i> Thêm vai trò
+      </h3>
+      <button onclick="closeRoleModal()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label class="form-label">Mã vai trò <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="r-id" class="form-control" placeholder="VD: SUPERVISOR"
+          style="font-family:monospace;text-transform:uppercase;"
+          oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9_]/g,'')" />
+        <div class="form-error" id="err-r-id" style="display:none;"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tên hiển thị <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="r-display" class="form-control" placeholder="VD: Giám sát ca" />
+        <div class="form-error" id="err-r-display" style="display:none;"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mô tả</label>
+        <textarea id="r-desc" class="form-control" rows="2" placeholder="Mô tả vai trò và phạm vi quyền hạn..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Màu nhận diện</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label style="cursor:pointer;" title="Navy">
+            <input type="radio" name="r-color" value="#1e3a5f" checked />
+            <span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#1e3a5f;vertical-align:middle;margin-left:4px;"></span>
+          </label>
+          <label style="cursor:pointer;" title="Purple">
+            <input type="radio" name="r-color" value="#7c3aed" />
+            <span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#7c3aed;vertical-align:middle;margin-left:4px;"></span>
+          </label>
+          <label style="cursor:pointer;" title="Green">
+            <input type="radio" name="r-color" value="#16a34a" />
+            <span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#16a34a;vertical-align:middle;margin-left:4px;"></span>
+          </label>
+          <label style="cursor:pointer;" title="Orange">
+            <input type="radio" name="r-color" value="#d97706" />
+            <span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#d97706;vertical-align:middle;margin-left:4px;"></span>
+          </label>
+          <label style="cursor:pointer;" title="Red">
+            <input type="radio" name="r-color" value="#dc2626" />
+            <span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#dc2626;vertical-align:middle;margin-left:4px;"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeRoleModal()">Hủy</button>
+      <button class="btn btn-primary" onclick="saveRole()">
+        <i class="fa-solid fa-check"></i> Lưu vai trò
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete role confirm -->
+<div id="roleDeleteModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:380px;">
+    <div class="modal-header">
+      <h3 class="modal-title" style="color:#dc2626;">
+        <i class="fa-solid fa-triangle-exclamation"></i> Xóa vai trò
+      </h3>
+      <button onclick="document.getElementById('roleDeleteModal').style.display='none'" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:14px;" id="roleDeleteMsg"></p>
+      <div style="background:#fff7ed;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12px;color:#9a3412;border:1px solid #fed7aa;">
+        <i class="fa-solid fa-triangle-exclamation"></i> Toàn bộ phân quyền của vai trò này sẽ bị xóa. Người dùng đang có vai trò này sẽ mất quyền truy cập.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('roleDeleteModal').style.display='none'">Hủy</button>
+      <button class="btn" onclick="confirmDeleteRole()"
+        style="background:#dc2626;color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">
+        <i class="fa-solid fa-trash"></i> Xóa vai trò
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:#1e293b;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .3s;">
+  <i class="fa-solid fa-check-circle" style="color:#22c55e;"></i>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ── Shared features (same as 11-features.html) ─────────────
+const ALL_FEATURES = [
+  { code:'DASHBOARD',      parentCode:null,            name:'Tổng quan',              type:'MENU', order:1,  path:'02-dashboard.html',    method:null },
+  { code:'BOOKING_GRP',    parentCode:null,            name:'Booking',                type:'MENU', order:2,  path:null,                   method:null },
+  { code:'BOOKING_NEW',    parentCode:'BOOKING_GRP',   name:'Đặt phòng mới',          type:'MENU', order:1,  path:'03-booking-search.html',method:null },
+  { code:'BOOKING_LIST',   parentCode:'BOOKING_GRP',   name:'Danh sách booking',      type:'MENU', order:2,  path:'04-booking-list.html', method:null },
+  { code:'CHECKIN',        parentCode:'BOOKING_GRP',   name:'Check-in',               type:'MENU', order:3,  path:'05-checkin.html',      method:null },
+  { code:'STAY_GRP',       parentCode:null,            name:'Lưu trú',                type:'MENU', order:3,  path:null,                   method:null },
+  { code:'STAY',           parentCode:'STAY_GRP',      name:'Đoàn lưu trú',           type:'MENU', order:1,  path:'06-stay.html',         method:null },
+  { code:'ROOM_MGMT',      parentCode:'STAY_GRP',      name:'Quản lý phòng',          type:'MENU', order:2,  path:'08-rooms.html',        method:null },
+  { code:'PAYMENT_GRP',    parentCode:null,            name:'Thanh toán',             type:'MENU', order:4,  path:null,                   method:null },
+  { code:'CHECKOUT',       parentCode:'PAYMENT_GRP',   name:'Check-out & Thanh toán', type:'MENU', order:1,  path:'07-checkout.html',     method:null },
+  { code:'DEBT',           parentCode:'PAYMENT_GRP',   name:'Công nợ',                type:'MENU', order:2,  path:'09-debts.html',        method:null },
+  { code:'REPORT_GRP',     parentCode:null,            name:'Báo cáo',                type:'MENU', order:5,  path:null,                   method:null },
+  { code:'REPORT_STAY',    parentCode:'REPORT_GRP',    name:'Báo cáo lưu trú',        type:'MENU', order:1,  path:'10-reports.html',      method:null },
+  { code:'ADMIN_GRP',      parentCode:null,            name:'Quản trị',               type:'MENU', order:6,  path:null,                   method:null },
+  { code:'ADMIN_FEATURES', parentCode:'ADMIN_GRP',     name:'Chức năng & Quyền',      type:'MENU', order:1,  path:'11-features.html',     method:null },
+  { code:'ADMIN_ROLES',    parentCode:'ADMIN_GRP',     name:'Vai trò & Phân quyền',   type:'MENU', order:2,  path:'12-roles.html',        method:null },
+  { code:'API_BOOKING_CREATE',  parentCode:'BOOKING_GRP',  name:'Tạo booking mới',          type:'API', order:1, path:'/api/bookings',             method:'POST'   },
+  { code:'API_BOOKING_LIST',    parentCode:'BOOKING_GRP',  name:'Xem danh sách booking',     type:'API', order:2, path:'/api/bookings',             method:'GET'    },
+  { code:'API_BOOKING_DETAIL',  parentCode:'BOOKING_GRP',  name:'Xem chi tiết booking',      type:'API', order:3, path:'/api/bookings/{id}',        method:'GET'    },
+  { code:'API_BOOKING_CANCEL',  parentCode:'BOOKING_GRP',  name:'Hủy booking',               type:'API', order:4, path:'/api/bookings/{id}/cancel', method:'PUT'    },
+  { code:'API_CHECKIN',         parentCode:'BOOKING_GRP',  name:'Thực hiện check-in',        type:'API', order:5, path:'/api/checkin',              method:'POST'   },
+  { code:'API_STAY_ADD_GUEST',  parentCode:'STAY_GRP',     name:'Thêm khách vào đoàn',       type:'API', order:1, path:'/api/stay/{id}/guests',     method:'POST'   },
+  { code:'API_STAY_TRANSFER',   parentCode:'STAY_GRP',     name:'Chuyển phòng',              type:'API', order:2, path:'/api/stay/{id}/transfer',   method:'PUT'    },
+  { code:'API_STAY_SERVICE',    parentCode:'STAY_GRP',     name:'Thêm dịch vụ trong kỳ',     type:'API', order:3, path:'/api/stay/{id}/services',   method:'POST'   },
+  { code:'API_ROOM_STATUS',     parentCode:'STAY_GRP',     name:'Cập nhật trạng thái phòng', type:'API', order:4, path:'/api/rooms/{id}/status',    method:'PUT'    },
+  { code:'API_CHECKOUT',        parentCode:'PAYMENT_GRP',  name:'Thực hiện check-out',       type:'API', order:1, path:'/api/checkout',             method:'POST'   },
+  { code:'API_PAYMENT',         parentCode:'PAYMENT_GRP',  name:'Xử lý thanh toán',          type:'API', order:2, path:'/api/payments',             method:'POST'   },
+  { code:'API_DEBT_COLLECT',    parentCode:'PAYMENT_GRP',  name:'Thu nợ',                    type:'API', order:3, path:'/api/debts/{id}/collect',   method:'PUT'    },
+  { code:'API_REPORT_STAY',     parentCode:'REPORT_GRP',   name:'Xem báo cáo lưu trú',       type:'API', order:1, path:'/api/reports/stay',         method:'GET'    },
+  { code:'API_REPORT_EXPORT',   parentCode:'REPORT_GRP',   name:'Xuất báo cáo lưu trú',      type:'API', order:2, path:'/api/reports/stay/export',  method:'POST'   },
+  { code:'API_ADMIN_USERS',     parentCode:'ADMIN_GRP',    name:'Quản lý người dùng',        type:'API', order:1, path:'/api/admin/users',          method:'GET'    },
+  { code:'API_ADMIN_FEATURES',  parentCode:'ADMIN_GRP',    name:'CRUD chức năng',            type:'API', order:2, path:'/api/admin/features',       method:'GET'    },
+  { code:'API_ADMIN_ROLES',     parentCode:'ADMIN_GRP',    name:'CRUD vai trò',              type:'API', order:3, path:'/api/admin/roles',          method:'GET'    },
+];
+
+// ── Mock roles ─────────────────────────────────────────────
+let ROLES = [
+  {
+    id: 'RECEPTIONIST', displayName: 'Lễ tân', color: '#3b82f6',
+    desc: 'Xử lý booking, check-in/out, quản lý phòng hàng ngày',
+    permissions: new Set([
+      'DASHBOARD',
+      'BOOKING_GRP','BOOKING_NEW','BOOKING_LIST','CHECKIN',
+      'STAY_GRP','STAY','ROOM_MGMT',
+      'PAYMENT_GRP','CHECKOUT',
+      'API_BOOKING_CREATE','API_BOOKING_LIST','API_BOOKING_DETAIL',
+      'API_CHECKIN','API_STAY_ADD_GUEST','API_STAY_TRANSFER','API_STAY_SERVICE',
+      'API_ROOM_STATUS','API_CHECKOUT',
+    ])
+  },
+  {
+    id: 'MANAGER', displayName: 'Quản lý', color: '#7c3aed',
+    desc: 'Toàn quyền nghiệp vụ, xem báo cáo, quản lý công nợ',
+    permissions: new Set([
+      'DASHBOARD',
+      'BOOKING_GRP','BOOKING_NEW','BOOKING_LIST','CHECKIN',
+      'STAY_GRP','STAY','ROOM_MGMT',
+      'PAYMENT_GRP','CHECKOUT','DEBT',
+      'REPORT_GRP','REPORT_STAY',
+      'API_BOOKING_CREATE','API_BOOKING_LIST','API_BOOKING_DETAIL','API_BOOKING_CANCEL',
+      'API_CHECKIN','API_STAY_ADD_GUEST','API_STAY_TRANSFER','API_STAY_SERVICE',
+      'API_ROOM_STATUS','API_CHECKOUT','API_PAYMENT','API_DEBT_COLLECT',
+      'API_REPORT_STAY','API_REPORT_EXPORT',
+    ])
+  },
+  {
+    id: 'ADMIN', displayName: 'Quản trị viên', color: '#1e3a5f',
+    desc: 'Toàn quyền hệ thống, bao gồm quản trị chức năng & vai trò',
+    permissions: new Set(ALL_FEATURES.map(f => f.code))
+  },
+];
+
+// ── State ──────────────────────────────────────────────────
+let selectedRoleId = null;
+let currentPermTab = 'menu';
+let editingRoleId = null;
+let deletingRoleId = null;
+// Working copy of permissions for the selected role (before save)
+let workingPerms = new Set();
+
+const METHOD_CLASS = { GET:'m-get', POST:'m-post', PUT:'m-put', DELETE:'m-delete', PATCH:'m-patch' };
+
+// ── Role list ──────────────────────────────────────────────
+function renderRoleList() {
+  const container = document.getElementById('roleList');
+  container.innerHTML = ROLES.map(r => {
+    const permCount = r.permissions.size;
+    const isActive = r.id === selectedRoleId;
+    return `<div class="role-card ${isActive ? 'active' : ''}" onclick="selectRole('${r.id}')" id="rcard-${r.id}">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <div style="width:36px;height:36px;border-radius:9px;background:${r.color}1a;
+          display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="fa-solid fa-user-tie" style="color:${r.color};font-size:15px;"></i>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div class="role-name" style="font-size:13px;font-weight:700;color:#1e293b;">${r.displayName}</div>
+          <div style="font-size:10px;font-family:monospace;color:#94a3b8;">${r.id}</div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button onclick="event.stopPropagation();openRoleModal('${r.id}')"
+            style="width:26px;height:26px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:pointer;color:#64748b;font-size:11px;">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+          ${r.id !== 'ADMIN' ? `<button onclick="event.stopPropagation();openRoleDelete('${r.id}')"
+            style="width:26px;height:26px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:pointer;color:#ef4444;font-size:11px;">
+            <i class="fa-solid fa-trash"></i>
+          </button>` : ''}
+        </div>
+      </div>
+      <div style="font-size:11px;color:#64748b;line-height:1.4;margin-bottom:6px;">${r.desc}</div>
+      <span class="perm-count">${permCount} quyền</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Select role ────────────────────────────────────────────
+function selectRole(id) {
+  selectedRoleId = id;
+  const role = ROLES.find(r => r.id === id);
+  workingPerms = new Set(role.permissions);
+  currentPermTab = 'menu';
+
+  document.getElementById('permRoleName').textContent = `${role.displayName} — ${role.id}`;
+  document.getElementById('permRoleDesc').textContent = role.desc;
+  document.getElementById('permPlaceholder').style.display = 'none';
+  document.getElementById('permSummary').style.display = 'flex';
+  document.getElementById('permTabs').style.display = 'block';
+  document.getElementById('btnSelectAll').style.display = 'inline-flex';
+  document.getElementById('btnClearAll').style.display = 'inline-flex';
+  document.getElementById('btnSave').style.display = 'inline-flex';
+
+  document.querySelectorAll('.role-card').forEach(el => el.classList.remove('active'));
+  document.getElementById('rcard-' + id)?.classList.add('active');
+
+  updateSummary();
+  switchPermTab('menu');
+}
+
+// ── Summary ────────────────────────────────────────────────
+function updateSummary() {
+  const menus = ALL_FEATURES.filter(f => f.type === 'MENU' && workingPerms.has(f.code)).length;
+  const apis  = ALL_FEATURES.filter(f => f.type === 'API'  && workingPerms.has(f.code)).length;
+  document.getElementById('summMenu').textContent  = menus;
+  document.getElementById('summApi').textContent   = apis;
+  document.getElementById('summTotal').textContent = menus + apis;
+  document.getElementById('summMax').textContent   = ALL_FEATURES.length;
+  // Update perm-count on role card
+  const card = document.getElementById('rcard-' + selectedRoleId);
+  if (card) card.querySelector('.perm-count').textContent = (menus + apis) + ' quyền';
+}
+
+// ── Permission tree — MENU ─────────────────────────────────
+function renderMenuPermTree() {
+  const container = document.getElementById('permTreeMenu');
+  const roots = ALL_FEATURES.filter(f => f.type === 'MENU' && !f.parentCode).sort((a,b)=>a.order-b.order);
+  container.innerHTML = roots.map(root => buildMenuGroup(root)).join('');
+}
+
+function buildMenuGroup(root) {
+  const children = ALL_FEATURES.filter(f => f.parentCode === root.code && f.type === 'MENU').sort((a,b)=>a.order-b.order);
+  const rootChecked = workingPerms.has(root.code);
+  const allChildChecked = children.every(c => workingPerms.has(c.code));
+  const someChildChecked = children.some(c => workingPerms.has(c.code));
+  const indeterminate = !allChildChecked && someChildChecked;
+
+  const childrenHtml = children.map(c => `
+    <div class="perm-item">
+      <input type="checkbox" class="perm-check" id="pchk-${c.code}"
+        ${workingPerms.has(c.code) ? 'checked' : ''}
+        onchange="togglePerm('${c.code}','${root.code}')" />
+      <i class="fa-solid fa-file-lines" style="color:#94a3b8;font-size:12px;flex-shrink:0;"></i>
+      <span style="flex:1;">${c.name}</span>
+      <span style="font-size:10px;font-family:monospace;color:#94a3b8;">${c.code}</span>
+      ${c.path ? `<span style="font-size:11px;font-family:monospace;color:#6366f1;background:#eef2ff;padding:1px 6px;border-radius:4px;margin-left:6px;">${c.path}</span>` : ''}
+    </div>`).join('');
+
+  return `
+    <div class="perm-group">
+      <div class="perm-group-header" onclick="toggleGroupExpand('group-${root.code}')">
+        <input type="checkbox" class="perm-group-check" id="pchk-${root.code}"
+          ${rootChecked ? 'checked' : ''}
+          onclick="event.stopPropagation();toggleGroupPerm('${root.code}')"
+          ${indeterminate ? 'data-indeterminate="true"' : ''} />
+        <i class="fa-solid fa-folder${rootChecked || someChildChecked ? '-open' : ''}"
+           style="color:#c9a84c;font-size:14px;"></i>
+        <span style="font-size:13px;font-weight:600;flex:1;">${root.name}</span>
+        <span style="font-size:10px;font-family:monospace;color:#94a3b8;">${root.code}</span>
+        <span style="font-size:11px;color:#94a3b8;margin-left:8px;background:#f1f5f9;padding:1px 7px;border-radius:9999px;">
+          ${children.filter(c=>workingPerms.has(c.code)).length}/${children.length}
+        </span>
+        <i class="fa-solid fa-chevron-down" style="font-size:11px;color:#94a3b8;margin-left:6px;transition:transform .2s;" id="expand-${root.code}"></i>
+      </div>
+      ${children.length > 0 ? `<div id="group-${root.code}">${childrenHtml}</div>` : ''}
+    </div>`;
+}
+
+function toggleGroupExpand(groupId) {
+  const el = document.getElementById(groupId);
+  if (!el) return;
+  const isHidden = el.style.display === 'none';
+  el.style.display = isHidden ? 'block' : 'none';
+  const rootCode = groupId.replace('group-', '');
+  const icon = document.getElementById('expand-' + rootCode);
+  if (icon) icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(-90deg)';
+}
+
+function togglePerm(code, parentCode) {
+  const cb = document.getElementById('pchk-' + code);
+  if (cb.checked) workingPerms.add(code);
+  else workingPerms.delete(code);
+  updateGroupCheckbox(parentCode);
+  updateSummary();
+}
+
+function toggleGroupPerm(rootCode) {
+  const cb = document.getElementById('pchk-' + rootCode);
+  const children = ALL_FEATURES.filter(f => f.parentCode === rootCode && f.type === 'MENU');
+  if (cb.checked) {
+    workingPerms.add(rootCode);
+    children.forEach(c => { workingPerms.add(c.code); const ccb = document.getElementById('pchk-'+c.code); if(ccb) ccb.checked=true; });
+  } else {
+    workingPerms.delete(rootCode);
+    children.forEach(c => { workingPerms.delete(c.code); const ccb = document.getElementById('pchk-'+c.code); if(ccb) ccb.checked=false; });
+  }
+  updateSummary();
+}
+
+function updateGroupCheckbox(rootCode) {
+  const children = ALL_FEATURES.filter(f => f.parentCode === rootCode && f.type === 'MENU');
+  const allChecked = children.every(c => workingPerms.has(c.code));
+  const someChecked = children.some(c => workingPerms.has(c.code));
+  const cb = document.getElementById('pchk-' + rootCode);
+  if (!cb) return;
+  cb.checked = allChecked;
+  cb.indeterminate = !allChecked && someChecked;
+  if (allChecked) workingPerms.add(rootCode);
+  else workingPerms.delete(rootCode);
+}
+
+// ── Permission tree — API ──────────────────────────────────
+function renderApiPermTree() {
+  const container = document.getElementById('permTreeApi');
+  const groups = ALL_FEATURES.filter(f => f.type === 'MENU' && !f.parentCode).sort((a,b)=>a.order-b.order);
+
+  container.innerHTML = groups.map(grp => {
+    const apis = ALL_FEATURES.filter(f => f.type === 'API' && f.parentCode === grp.code).sort((a,b)=>a.order-b.order);
+    if (!apis.length) return '';
+
+    const allChecked = apis.every(f => workingPerms.has(f.code));
+    const someChecked = apis.some(f => workingPerms.has(f.code));
+
+    const rows = apis.map(f => `
+      <div class="perm-item">
+        <input type="checkbox" class="perm-check" id="pchk-${f.code}"
+          ${workingPerms.has(f.code) ? 'checked' : ''}
+          onchange="toggleApiPerm('${f.code}','api-grp-${grp.code}')" />
+        <span class="method-badge ${METHOD_CLASS[f.method]||''}">${f.method}</span>
+        <span style="font-family:monospace;font-size:12px;color:#6366f1;background:#eef2ff;padding:1px 7px;border-radius:4px;">${f.path}</span>
+        <span style="flex:1;font-size:12px;color:#64748b;margin-left:6px;">${f.name}</span>
+        <span style="font-size:10px;font-family:monospace;color:#94a3b8;">${f.code}</span>
+      </div>`).join('');
+
+    return `<div class="perm-group">
+      <div class="perm-group-header" onclick="toggleGroupExpand('api-content-${grp.code}')">
+        <input type="checkbox" class="perm-group-check" id="api-grp-${grp.code}"
+          ${allChecked ? 'checked' : ''}
+          onclick="event.stopPropagation();toggleApiGroup('${grp.code}')"
+          ${(!allChecked && someChecked) ? 'data-indeterminate="true"' : ''} />
+        <i class="fa-solid fa-folder-open" style="color:#c9a84c;font-size:14px;"></i>
+        <span style="font-size:13px;font-weight:600;flex:1;">${grp.name}</span>
+        <span style="font-size:11px;color:#94a3b8;background:#f1f5f9;padding:1px 7px;border-radius:9999px;margin-right:6px;">
+          ${apis.filter(f=>workingPerms.has(f.code)).length}/${apis.length} API
+        </span>
+        <i class="fa-solid fa-chevron-down" style="font-size:11px;color:#94a3b8;transition:transform .2s;" id="expand-api-${grp.code}"></i>
+      </div>
+      <div id="api-content-${grp.code}">${rows}</div>
+    </div>`;
+  }).join('');
+
+  // Set indeterminate states
+  document.querySelectorAll('[data-indeterminate="true"]').forEach(el => { el.indeterminate = true; });
+}
+
+function toggleApiPerm(code, groupId) {
+  const cb = document.getElementById('pchk-' + code);
+  if (cb.checked) workingPerms.add(code); else workingPerms.delete(code);
+  // Update group checkbox
+  const grpCode = groupId.replace('api-grp-', '');
+  const apis = ALL_FEATURES.filter(f => f.type === 'API' && f.parentCode === grpCode);
+  const allC = apis.every(f => workingPerms.has(f.code));
+  const someC = apis.some(f => workingPerms.has(f.code));
+  const gcb = document.getElementById(groupId);
+  if (gcb) { gcb.checked = allC; gcb.indeterminate = !allC && someC; }
+  updateSummary();
+}
+
+function toggleApiGroup(grpCode) {
+  const gcb = document.getElementById('api-grp-' + grpCode);
+  const apis = ALL_FEATURES.filter(f => f.type === 'API' && f.parentCode === grpCode);
+  apis.forEach(f => {
+    const cb = document.getElementById('pchk-' + f.code);
+    if (gcb.checked) { workingPerms.add(f.code); if(cb) cb.checked=true; }
+    else { workingPerms.delete(f.code); if(cb) cb.checked=false; }
+  });
+  updateSummary();
+}
+
+// ── Perm tab switch ────────────────────────────────────────
+function switchPermTab(tab) {
+  currentPermTab = tab;
+  document.getElementById('permTreeMenu').style.display = tab === 'menu' ? 'block' : 'none';
+  document.getElementById('permTreeApi').style.display  = tab === 'api'  ? 'block' : 'none';
+  document.getElementById('ptab-menu').classList.toggle('active', tab === 'menu');
+  document.getElementById('ptab-api').classList.toggle('active', tab === 'api');
+  if (tab === 'menu') renderMenuPermTree();
+  else renderApiPermTree();
+}
+
+// ── Select all / clear all ─────────────────────────────────
+function selectAll() {
+  ALL_FEATURES.forEach(f => workingPerms.add(f.code));
+  switchPermTab(currentPermTab);
+  updateSummary();
+}
+
+function clearAll() {
+  workingPerms.clear();
+  switchPermTab(currentPermTab);
+  updateSummary();
+}
+
+// ── Save ───────────────────────────────────────────────────
+function savePermissions() {
+  const role = ROLES.find(r => r.id === selectedRoleId);
+  if (!role) return;
+  role.permissions = new Set(workingPerms);
+  renderRoleList();
+  showToast(`Đã lưu phân quyền cho vai trò "${role.displayName}"`);
+}
+
+// ── Role CRUD ──────────────────────────────────────────────
+function openRoleModal(id) {
+  editingRoleId = id;
+  if (id) {
+    const r = ROLES.find(x => x.id === id);
+    document.getElementById('roleModalTitle').innerHTML = '<i class="fa-solid fa-pen" style="color:var(--gold);"></i> Sửa vai trò';
+    document.getElementById('r-id').value = r.id;
+    document.getElementById('r-id').disabled = true;
+    document.getElementById('r-display').value = r.displayName;
+    document.getElementById('r-desc').value = r.desc;
+    const colorRadio = document.querySelector(`[name="r-color"][value="${r.color}"]`);
+    if (colorRadio) colorRadio.checked = true;
+  } else {
+    document.getElementById('roleModalTitle').innerHTML = '<i class="fa-solid fa-plus-circle" style="color:var(--gold);"></i> Thêm vai trò';
+    document.getElementById('r-id').value = '';
+    document.getElementById('r-id').disabled = false;
+    document.getElementById('r-display').value = '';
+    document.getElementById('r-desc').value = '';
+    document.querySelector('[name="r-color"][value="#1e3a5f"]').checked = true;
+  }
+  document.getElementById('err-r-id').style.display = 'none';
+  document.getElementById('err-r-display').style.display = 'none';
+  document.getElementById('roleModal').style.display = 'flex';
+}
+
+function closeRoleModal() {
+  document.getElementById('roleModal').style.display = 'none';
+  editingRoleId = null;
+}
+
+function saveRole() {
+  const id = document.getElementById('r-id').value.trim();
+  const displayName = document.getElementById('r-display').value.trim();
+  const desc = document.getElementById('r-desc').value.trim();
+  const color = document.querySelector('[name="r-color"]:checked')?.value || '#1e3a5f';
+
+  let valid = true;
+  if (!editingRoleId && !id) { document.getElementById('err-r-id').textContent='Mã vai trò không được trống'; document.getElementById('err-r-id').style.display='block'; valid=false; }
+  if (!editingRoleId && ROLES.find(r => r.id === id)) { document.getElementById('err-r-id').textContent='Mã vai trò đã tồn tại'; document.getElementById('err-r-id').style.display='block'; valid=false; }
+  if (!displayName) { document.getElementById('err-r-display').textContent='Tên hiển thị không được trống'; document.getElementById('err-r-display').style.display='block'; valid=false; }
+  if (!valid) return;
+
+  if (editingRoleId) {
+    const r = ROLES.find(x => x.id === editingRoleId);
+    Object.assign(r, { displayName, desc, color });
+    showToast(`Đã cập nhật vai trò "${displayName}"`);
+  } else {
+    ROLES.push({ id, displayName, color, desc, permissions: new Set() });
+    showToast(`Đã thêm vai trò "${displayName}"`);
+  }
+  closeRoleModal();
+  renderRoleList();
+}
+
+function openRoleDelete(id) {
+  deletingRoleId = id;
+  const r = ROLES.find(x => x.id === id);
+  document.getElementById('roleDeleteMsg').textContent = `Bạn có chắc muốn xóa vai trò "${r.displayName}" (${id})?`;
+  document.getElementById('roleDeleteModal').style.display = 'flex';
+}
+
+function confirmDeleteRole() {
+  if (!deletingRoleId) return;
+  const r = ROLES.find(x => x.id === deletingRoleId);
+  ROLES = ROLES.filter(x => x.id !== deletingRoleId);
+  if (selectedRoleId === deletingRoleId) {
+    selectedRoleId = null;
+    document.getElementById('permPlaceholder').style.display = 'flex';
+    document.getElementById('permSummary').style.display = 'none';
+    document.getElementById('permTabs').style.display = 'none';
+    document.getElementById('btnSelectAll').style.display = 'none';
+    document.getElementById('btnClearAll').style.display = 'none';
+    document.getElementById('btnSave').style.display = 'none';
+    document.getElementById('permRoleName').textContent = 'Chọn vai trò để phân quyền';
+    document.getElementById('permRoleDesc').textContent = '';
+    document.getElementById('permTreeMenu').innerHTML = '';
+    document.getElementById('permTreeApi').innerHTML = '';
+  }
+  document.getElementById('roleDeleteModal').style.display = 'none';
+  renderRoleList();
+  showToast(`Đã xóa vai trò "${r.displayName}"`);
+}
+
+// ── Toast ──────────────────────────────────────────────────
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  el.style.display = 'flex'; el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 3000);
+}
+
+// ── Close modals ───────────────────────────────────────────
+document.getElementById('roleModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeRoleModal(); });
+document.getElementById('roleDeleteModal').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.style.display = 'none'; });
+
+// ── Init ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  renderRoleList();
+  // Auto-select first role
+  if (ROLES.length) selectRole(ROLES[0].id);
+});
+</script>
+</body>
+</html>

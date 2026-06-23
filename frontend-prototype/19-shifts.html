@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý ca trực — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    body { background:#f1f5f9; }
+    .form-input {
+      border:1px solid #d1d5db; border-radius:8px;
+      padding:8px 11px; font-size:13px; color:#1f2937;
+      transition:border-color .15s,box-shadow .15s; outline:none; width:100%;
+    }
+    .form-input:focus { border-color:#c9a84c; box-shadow:0 0 0 3px rgba(201,168,76,.15); }
+    .form-label { display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:4px; }
+    .form-hint  { font-size:11px;color:#9ca3af;margin-top:3px; }
+    .modal-overlay {
+      position:fixed;inset:0;background:rgba(15,23,42,.45);
+      display:flex;align-items:center;justify-content:center;z-index:100;padding:16px;
+    }
+    .modal-box {
+      background:#fff;border-radius:16px;width:100%;max-width:660px;
+      max-height:92vh;overflow-y:auto;
+      box-shadow:0 24px 60px rgba(0,0,0,.2);
+    }
+    .shift-status-open   { background:#f0fdf4;border:1px solid #86efac;color:#15803d; }
+    .shift-status-closed { background:#f1f5f9;border:1px solid #cbd5e1;color:#64748b; }
+    .cash-row {
+      display:grid;grid-template-columns:1fr 140px 140px 100px;
+      align-items:center;gap:8px;
+      padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:13px;
+    }
+    .cash-row:hover { background:#fafafa; }
+    .cash-header {
+      display:grid;grid-template-columns:1fr 140px 140px 100px;
+      gap:8px;padding:8px 14px;
+      background:#f8fafc;border-bottom:1px solid #e2e8f0;
+      font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;
+    }
+    .handover-section {
+      background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:16px;
+    }
+    .diff-positive { color:#16a34a;font-weight:600; }
+    .diff-negative { color:#dc2626;font-weight:600; }
+    .timeline-dot {
+      width:10px;height:10px;border-radius:50%;
+      border:2px solid #fff;flex-shrink:0;margin-top:4px;
+    }
+    .print-btn {
+      padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;
+      border:1px solid #d1d5db;color:#374151;background:#fff;cursor:pointer;
+      display:flex;align-items:center;gap:6px;transition:all .15s;
+    }
+    .print-btn:hover { background:#f8fafc;border-color:#94a3b8; }
+  </style>
+</head>
+<body class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="w-56 flex-shrink-0 flex flex-col min-h-screen"
+         style="background:#1e3a5f;"></aside>
+
+  <!-- Main -->
+  <main class="flex-1 flex flex-col min-h-screen overflow-auto">
+
+    <!-- Top bar -->
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div>
+        <h1 class="text-lg font-bold text-gray-800">Quản lý ca trực</h1>
+        <p class="text-xs text-gray-400 mt-0.5">Mở ca, theo dõi thu chi và bàn giao ca</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="openShiftModal()" id="btn-open-shift"
+          class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white"
+          style="background:#16a34a;">
+          <i class="fa-solid fa-play"></i>Mở ca mới
+        </button>
+        <button onclick="openCloseModal()" id="btn-close-shift"
+          class="hidden flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white"
+          style="background:#dc2626;">
+          <i class="fa-solid fa-stop"></i>Đóng ca
+        </button>
+      </div>
+    </header>
+
+    <div class="p-6 max-w-6xl mx-auto w-full">
+
+      <!-- Current shift banner (visible when open) -->
+      <div id="current-shift-banner" class="hidden rounded-xl p-5 mb-6 shift-status-open">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center bg-green-100">
+              <i class="fa-solid fa-circle text-green-500" style="font-size:10px;"></i>
+            </div>
+            <div>
+              <div class="font-bold text-green-800" id="banner-shift-name"></div>
+              <div class="text-xs text-green-600" id="banner-shift-sub"></div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-green-600">Thời gian làm việc</div>
+            <div class="text-lg font-bold text-green-800" id="banner-elapsed">00:00:00</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-3" id="banner-stats"></div>
+      </div>
+
+      <!-- No shift -->
+      <div id="no-shift-hint" class="rounded-xl p-8 text-center mb-6" style="background:#fff;border:1px solid #e2e8f0;">
+        <div class="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid fa-moon text-gray-400 text-2xl"></i>
+        </div>
+        <div class="font-semibold text-gray-600 mb-1">Chưa có ca trực nào đang mở</div>
+        <div class="text-sm text-gray-400">Nhấn <strong>Mở ca mới</strong> để bắt đầu ca làm việc.</div>
+      </div>
+
+      <!-- History -->
+      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <h2 class="font-bold text-gray-800">Lịch sử ca trực</h2>
+          <div class="flex gap-2 items-center">
+            <input type="date" id="filter-date" class="form-input" style="width:160px;" onchange="renderHistory()" />
+            <button class="print-btn" onclick="alert('Xuất báo cáo ca...')">
+              <i class="fa-solid fa-file-export"></i>Xuất báo cáo
+            </button>
+          </div>
+        </div>
+        <div id="history-list"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ── Open Shift Modal ────────────────────────────────────── -->
+  <div id="open-modal" class="modal-overlay" style="display:none;" onclick="closeBD(event,'open-modal')">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-bold text-gray-800">Mở ca mới</h2>
+        <button onclick="closeModal('open-modal')" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+      </div>
+      <div class="px-6 py-5 space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Loại ca <span class="text-red-500">*</span></label>
+            <select class="form-input" id="os-type">
+              <option value="morning">Ca sáng (6:00 – 14:00)</option>
+              <option value="afternoon">Ca chiều (14:00 – 22:00)</option>
+              <option value="night">Ca đêm (22:00 – 6:00)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Nhân viên trực</label>
+            <select class="form-input" id="os-staff">
+              <option>Nguyễn Văn An</option>
+              <option>Trần Thị Bích</option>
+              <option>Lê Văn Cường</option>
+              <option>Phạm Thị Dung</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Tiền mặt đầu ca (VND) <span class="text-red-500">*</span></label>
+          <input class="form-input" id="os-cash-open" type="number" min="0" value="2000000" />
+          <p class="form-hint">Số tiền mặt trong két khi bàn giao ca trước</p>
+        </div>
+        <div>
+          <label class="form-label">Ghi chú bàn giao</label>
+          <textarea class="form-input" id="os-note" rows="3" style="resize:vertical;"
+            placeholder="Thông tin bàn giao từ ca trước: phòng đặc biệt, sự cố, việc cần xử lý..."></textarea>
+        </div>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
+        <button onclick="closeModal('open-modal')" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Hủy</button>
+        <button onclick="startShift()" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#16a34a;">
+          <i class="fa-solid fa-play mr-1.5"></i>Bắt đầu ca
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Close Shift Modal ───────────────────────────────────── -->
+  <div id="close-modal" class="modal-overlay" style="display:none;" onclick="closeBD(event,'close-modal')">
+    <div class="modal-box">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-bold text-gray-800">Đóng ca & Bàn giao</h2>
+        <button onclick="closeModal('close-modal')" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+      </div>
+      <div class="px-6 py-5 space-y-5">
+
+        <!-- Summary -->
+        <div id="close-summary" class="grid grid-cols-3 gap-3"></div>
+
+        <!-- Cash reconciliation -->
+        <div class="section-card" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
+          <div class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
+            <i class="fa-solid fa-cash-register mr-1"></i>Đối soát tiền mặt
+          </div>
+          <div class="cash-header">
+            <div>Hạng mục</div><div>Dự kiến</div><div>Thực thu</div><div>Chênh lệch</div>
+          </div>
+          <div id="cash-reconcile-list"></div>
+          <div class="cash-row font-bold border-t-2 border-gray-200 mt-1"
+               style="background:#f8fafc;border-bottom:none;">
+            <div>TỔNG CỘNG</div>
+            <div id="cash-exp-total" class="text-gray-700"></div>
+            <div><input class="form-input" id="cash-actual-total" type="number" style="max-width:130px;" oninput="updateDiff()" /></div>
+            <div id="cash-diff" class="font-bold"></div>
+          </div>
+        </div>
+
+        <!-- Transaction log -->
+        <div>
+          <div class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+            <i class="fa-solid fa-list mr-1"></i>Giao dịch trong ca (<span id="txn-count">0</span> giao dịch)
+          </div>
+          <div class="border border-gray-200 rounded-xl overflow-hidden max-h-52 overflow-y-auto">
+            <div id="txn-list"></div>
+          </div>
+        </div>
+
+        <!-- Handover note -->
+        <div>
+          <label class="form-label">Ghi chú bàn giao sang ca sau</label>
+          <textarea class="form-input" id="cs-handover" rows="3" style="resize:vertical;"
+            placeholder="Phòng cần chú ý, sự cố trong ca, việc chưa xử lý xong..."></textarea>
+        </div>
+
+      </div>
+      <div class="px-6 py-4 border-t border-gray-100 flex justify-between items-center">
+        <button class="print-btn" onclick="alert('In báo cáo ca...')">
+          <i class="fa-solid fa-print"></i>In báo cáo ca
+        </button>
+        <div class="flex gap-3">
+          <button onclick="closeModal('close-modal')" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Hủy</button>
+          <button onclick="closeShift()" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#dc2626;">
+            <i class="fa-solid fa-stop mr-1.5"></i>Xác nhận đóng ca
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Detail Modal ────────────────────────────────────────── -->
+  <div id="detail-modal" class="modal-overlay" style="display:none;" onclick="closeBD(event,'detail-modal')">
+    <div class="modal-box">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-bold text-gray-800" id="detail-title">Chi tiết ca trực</h2>
+        <div class="flex gap-2">
+          <button class="print-btn" onclick="alert('In báo cáo ca...')"><i class="fa-solid fa-print"></i>In</button>
+          <button onclick="closeModal('detail-modal')" class="text-gray-400 hover:text-gray-600 text-xl ml-2">&times;</button>
+        </div>
+      </div>
+      <div class="px-6 py-5" id="detail-body"></div>
+    </div>
+  </div>
+
+  <script src="shared/nav.js"></script>
+  <script>
+    window.ACTIVE_PAGE = 'shifts';
+
+    // ── Mock data ──────────────────────────────────────────────
+    const SHIFT_NAMES = { morning:'Ca sáng', afternoon:'Ca chiều', night:'Ca đêm' };
+    const SHIFT_TIMES = { morning:'06:00–14:00', afternoon:'14:00–22:00', night:'22:00–06:00' };
+
+    let HISTORY = [
+      {
+        id:1, type:'morning', staff:'Nguyễn Văn An',
+        openAt:'2026-06-23 06:00', closeAt:'2026-06-23 14:05',
+        cashOpen:2000000,
+        transactions:[
+          { time:'06:45', desc:'Check-out phòng 301 — B#2234', type:'in',  amount:1800000 },
+          { time:'07:30', desc:'Thu nợ B#2201',                 type:'in',  amount:500000  },
+          { time:'09:10', desc:'Check-in phòng 205 — B#2248',  type:'in',  amount:1200000 },
+          { time:'10:00', desc:'Trả lại tiền thừa phòng 102',  type:'out', amount:50000   },
+          { time:'11:45', desc:'Check-out phòng 408 — B#2240', type:'in',  amount:3200000 },
+          { time:'13:20', desc:'Check-in phòng 310 — B#2250',  type:'in',  amount:800000  },
+        ],
+        cashActual: 9500000,
+        handoverNote: 'Phòng 507 khách yêu cầu thêm gối. Booking #2255 đến muộn 3 tiếng.',
+        status:'closed',
+      },
+      {
+        id:2, type:'afternoon', staff:'Trần Thị Bích',
+        openAt:'2026-06-23 14:00', closeAt:'2026-06-23 22:10',
+        cashOpen:9500000,
+        transactions:[
+          { time:'14:30', desc:'Check-in phòng 507 — B#2255',  type:'in',  amount:1500000 },
+          { time:'15:00', desc:'Thu dịch vụ minibar phòng 201',type:'in',  amount:180000  },
+          { time:'16:45', desc:'Check-out phòng 106 — B#2230', type:'in',  amount:2400000 },
+          { time:'18:00', desc:'Đặt cọc B#2260 (walk-in)',     type:'in',  amount:500000  },
+          { time:'20:30', desc:'Hoàn cọc hủy B#2252',         type:'out', amount:300000  },
+        ],
+        cashActual: 13780000,
+        handoverNote: 'Phòng 302 tắc bồn rửa — đã báo kỹ thuật. B#2260 chưa thanh toán đủ.',
+        status:'closed',
+      },
+      {
+        id:3, type:'night', staff:'Lê Văn Cường',
+        openAt:'2026-06-23 22:00', closeAt:'2026-06-24 06:05',
+        cashOpen:13780000,
+        transactions:[
+          { time:'23:15', desc:'Check-in phòng 602 — B#2261 (walk-in)',type:'in', amount:900000 },
+          { time:'02:00', desc:'Thu dịch vụ phòng 408',               type:'in', amount:250000 },
+        ],
+        cashActual: 14950000,
+        handoverNote: 'Ca bình thường. Phòng 302 kỹ thuật chưa sang sửa.',
+        status:'closed',
+      },
+    ];
+    let nextShiftId = 4;
+
+    let currentShift = null; // null = no open shift
+    let shiftTimer   = null;
+
+    const fmtPrice = n => n.toLocaleString('vi-VN');
+    const fmtDate  = s => {
+      if (!s) return '—';
+      const [date, time] = s.split(' ');
+      return date.split('-').reverse().join('/') + ' ' + time;
+    };
+
+    // ── Timer ──────────────────────────────────────────────────
+    function startTimer() {
+      if (shiftTimer) clearInterval(shiftTimer);
+      shiftTimer = setInterval(updateElapsed, 1000);
+      updateElapsed();
+    }
+    function updateElapsed() {
+      if (!currentShift) return;
+      const start = new Date(currentShift.openAt.replace(' ','T'));
+      const now   = new Date();
+      const secs  = Math.floor((now - start) / 1000);
+      const h = String(Math.floor(secs/3600)).padStart(2,'0');
+      const m = String(Math.floor((secs%3600)/60)).padStart(2,'0');
+      const s = String(secs%60).padStart(2,'0');
+      const el = document.getElementById('banner-elapsed');
+      if (el) el.textContent = `${h}:${m}:${s}`;
+    }
+
+    // ── Render banner ──────────────────────────────────────────
+    function renderBanner() {
+      const bannerEl  = document.getElementById('current-shift-banner');
+      const noShiftEl = document.getElementById('no-shift-hint');
+      const openBtn   = document.getElementById('btn-open-shift');
+      const closeBtn  = document.getElementById('btn-close-shift');
+      if (!currentShift) {
+        bannerEl.classList.add('hidden');
+        noShiftEl.classList.remove('hidden');
+        openBtn.classList.remove('hidden');
+        closeBtn.classList.add('hidden');
+        if (shiftTimer) { clearInterval(shiftTimer); shiftTimer=null; }
+        return;
+      }
+      bannerEl.classList.remove('hidden');
+      noShiftEl.classList.add('hidden');
+      openBtn.classList.add('hidden');
+      closeBtn.classList.remove('hidden');
+
+      document.getElementById('banner-shift-name').textContent =
+        `${SHIFT_NAMES[currentShift.type]} — ${currentShift.staff}`;
+      document.getElementById('banner-shift-sub').textContent =
+        `Mở ca: ${fmtDate(currentShift.openAt)} · Tiền đầu ca: ${fmtPrice(currentShift.cashOpen)} đ`;
+
+      const totalIn  = currentShift.transactions.filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0);
+      const totalOut = currentShift.transactions.filter(t=>t.type==='out').reduce((s,t)=>s+t.amount,0);
+      const cashNow  = currentShift.cashOpen + totalIn - totalOut;
+
+      document.getElementById('banner-stats').innerHTML = [
+        { label:'Giao dịch',  value: currentShift.transactions.length + ' giao dịch', color:'#1e3a5f', bg:'#e8f0fe' },
+        { label:'Thu vào',    value: fmtPrice(totalIn)+' đ',   color:'#16a34a', bg:'#f0fdf4' },
+        { label:'Chi ra',     value: fmtPrice(totalOut)+' đ',  color:'#dc2626', bg:'#fef2f2' },
+        { label:'Két tiền mặt',value: fmtPrice(cashNow)+' đ', color:'#c9a84c', bg:'#fffbeb' },
+      ].map(s => `
+        <div class="rounded-lg p-3" style="background:${s.bg};">
+          <div class="text-xs text-gray-500 mb-0.5">${s.label}</div>
+          <div class="font-bold text-sm" style="color:${s.color};">${s.value}</div>
+        </div>
+      `).join('');
+
+      startTimer();
+    }
+
+    // ── History ────────────────────────────────────────────────
+    function renderHistory() {
+      const filterDate = document.getElementById('filter-date').value;
+      let list = [...HISTORY].reverse();
+      if (filterDate) list = list.filter(s => s.openAt.startsWith(filterDate));
+
+      if (!list.length) {
+        document.getElementById('history-list').innerHTML =
+          '<div class="p-8 text-center text-sm text-gray-400">Không có ca trực nào trong ngày này.</div>';
+        return;
+      }
+
+      document.getElementById('history-list').innerHTML = list.map(shift => {
+        const totalIn  = shift.transactions.filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0);
+        const totalOut = shift.transactions.filter(t=>t.type==='out').reduce((s,t)=>s+t.amount,0);
+        const expected = shift.cashOpen + totalIn - totalOut;
+        const diff     = (shift.cashActual||expected) - expected;
+        const typeColors = { morning:'#c9a84c', afternoon:'#2563eb', night:'#7c3aed' };
+        return `
+          <div class="p-4 border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer" onclick="openDetail(${shift.id})">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center"
+                     style="background:${typeColors[shift.type]}18;">
+                  <i class="fa-solid ${shift.type==='night'?'fa-moon':'fa-sun'}"
+                     style="color:${typeColors[shift.type]};font-size:13px;"></i>
+                </div>
+                <div>
+                  <div class="font-semibold text-gray-800 text-sm">
+                    ${SHIFT_NAMES[shift.type]}
+                    <span class="text-xs font-normal text-gray-400 ml-1">${SHIFT_TIMES[shift.type]}</span>
+                  </div>
+                  <div class="text-xs text-gray-400 mt-0.5">
+                    <i class="fa-solid fa-user mr-1"></i>${shift.staff} &nbsp;·&nbsp;
+                    <i class="fa-solid fa-clock mr-1"></i>${fmtDate(shift.openAt)} → ${fmtDate(shift.closeAt)}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-6 text-right">
+                <div>
+                  <div class="text-xs text-gray-400">Thu vào</div>
+                  <div class="text-sm font-semibold text-green-600">${fmtPrice(totalIn)} đ</div>
+                </div>
+                <div>
+                  <div class="text-xs text-gray-400">Két cuối ca</div>
+                  <div class="text-sm font-semibold text-gray-700">${fmtPrice(shift.cashActual||expected)} đ</div>
+                </div>
+                <div>
+                  <div class="text-xs text-gray-400">Chênh lệch</div>
+                  <div class="text-sm font-semibold ${diff===0?'text-gray-400':diff>0?'text-green-600':'text-red-600'}">
+                    ${diff===0?'Khớp':diff>0?'+'+fmtPrice(diff):fmtPrice(diff)} đ
+                  </div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ── Open shift modal ───────────────────────────────────────
+    function openShiftModal() {
+      document.getElementById('open-modal').style.display='flex';
+    }
+    function startShift() {
+      const type  = document.getElementById('os-type').value;
+      const staff = document.getElementById('os-staff').value;
+      const cash  = parseInt(document.getElementById('os-cash-open').value)||0;
+      const note  = document.getElementById('os-note').value.trim();
+      const now   = new Date();
+      const pad   = n=>String(n).padStart(2,'0');
+      const openAt = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      currentShift = {
+        id: nextShiftId++, type, staff,
+        openAt, closeAt:null,
+        cashOpen: cash,
+        transactions: [
+          { time: pad(now.getHours())+':'+pad(now.getMinutes()), desc:'Nhận bàn giao đầu ca', type:'balance', amount:cash },
+        ],
+        handoverNote: note, status:'open',
+      };
+      if (note) {
+        // prepend opening balance event
+      }
+      closeModal('open-modal');
+      renderBanner();
+      renderHistory();
+    }
+
+    // ── Close shift modal ──────────────────────────────────────
+    function openCloseModal() {
+      if (!currentShift) return;
+      const totalIn  = currentShift.transactions.filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0);
+      const totalOut = currentShift.transactions.filter(t=>t.type==='out').reduce((s,t)=>s+t.amount,0);
+      const expected = currentShift.cashOpen + totalIn - totalOut;
+
+      // Summary cards
+      document.getElementById('close-summary').innerHTML = [
+        { label:'Tổng thu trong ca', value:fmtPrice(totalIn)+' đ', color:'#16a34a', bg:'#f0fdf4' },
+        { label:'Tổng chi trong ca', value:fmtPrice(totalOut)+' đ', color:'#dc2626', bg:'#fef2f2' },
+        { label:'Két dự kiến cuối ca', value:fmtPrice(expected)+' đ', color:'#1e3a5f', bg:'#f0f4ff' },
+      ].map(s => `<div class="rounded-xl p-4" style="background:${s.bg};">
+        <div class="text-xs text-gray-500 mb-1">${s.label}</div>
+        <div class="text-lg font-bold" style="color:${s.color};">${s.value}</div>
+      </div>`).join('');
+
+      // Cash reconcile rows
+      const txnIn  = currentShift.transactions.filter(t=>t.type==='in');
+      const txnOut = currentShift.transactions.filter(t=>t.type==='out');
+      document.getElementById('cash-reconcile-list').innerHTML = `
+        <div class="cash-row">
+          <div class="text-gray-600">Tiền đầu ca</div>
+          <div class="text-gray-700 font-medium">${fmtPrice(currentShift.cashOpen)} đ</div>
+          <div class="text-gray-400 text-xs">—</div>
+          <div class="text-gray-400">—</div>
+        </div>
+        <div class="cash-row">
+          <div class="text-gray-600">Tổng thu (${txnIn.length} giao dịch)</div>
+          <div class="text-green-600 font-medium">+ ${fmtPrice(totalIn)} đ</div>
+          <div class="text-gray-400 text-xs">—</div>
+          <div class="text-gray-400">—</div>
+        </div>
+        <div class="cash-row">
+          <div class="text-gray-600">Tổng chi (${txnOut.length} giao dịch)</div>
+          <div class="text-red-500 font-medium">- ${fmtPrice(totalOut)} đ</div>
+          <div class="text-gray-400 text-xs">—</div>
+          <div class="text-gray-400">—</div>
+        </div>
+      `;
+      document.getElementById('cash-exp-total').textContent = fmtPrice(expected) + ' đ';
+      document.getElementById('cash-actual-total').value = expected;
+      updateDiff();
+
+      // Transactions
+      document.getElementById('txn-count').textContent = currentShift.transactions.filter(t=>t.type!=='balance').length;
+      document.getElementById('txn-list').innerHTML = currentShift.transactions
+        .filter(t=>t.type!=='balance')
+        .map(t => `
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-50 text-sm">
+            <div class="flex items-center gap-3">
+              <i class="fa-solid ${t.type==='in'?'fa-circle-arrow-down':'fa-circle-arrow-up'}"
+                 style="color:${t.type==='in'?'#16a34a':'#dc2626'};font-size:14px;"></i>
+              <div>
+                <div class="text-gray-700">${t.desc}</div>
+                <div class="text-xs text-gray-400">${t.time}</div>
+              </div>
+            </div>
+            <div class="font-semibold ${t.type==='in'?'text-green-600':'text-red-500'}">
+              ${t.type==='in'?'+':'−'} ${fmtPrice(t.amount)} đ
+            </div>
+          </div>
+        `).join('') || '<div class="p-4 text-center text-xs text-gray-400">Không có giao dịch nào trong ca.</div>';
+
+      document.getElementById('cs-handover').value = '';
+      document.getElementById('close-modal').style.display='flex';
+    }
+
+    function updateDiff() {
+      const exp = parseInt(document.getElementById('cash-exp-total').textContent.replace(/\D/g,''))||0;
+      const act = parseInt(document.getElementById('cash-actual-total').value)||0;
+      const diff = act - exp;
+      const el = document.getElementById('cash-diff');
+      el.textContent = (diff===0?'Khớp':(diff>0?'+':'')+fmtPrice(diff))+' đ';
+      el.className = diff===0?'text-green-600 font-semibold':diff>0?'diff-positive':'diff-negative';
+    }
+
+    function closeShift() {
+      if (!currentShift) return;
+      const now = new Date();
+      const pad = n=>String(n).padStart(2,'0');
+      currentShift.closeAt = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      currentShift.cashActual = parseInt(document.getElementById('cash-actual-total').value)||0;
+      currentShift.handoverNote = document.getElementById('cs-handover').value;
+      currentShift.status = 'closed';
+      HISTORY.push({ ...currentShift });
+      currentShift = null;
+      closeModal('close-modal');
+      renderBanner();
+      renderHistory();
+    }
+
+    // ── Detail modal ───────────────────────────────────────────
+    function openDetail(id) {
+      const shift = HISTORY.find(s => s.id===id);
+      if (!shift) return;
+      const totalIn  = shift.transactions.filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0);
+      const totalOut = shift.transactions.filter(t=>t.type==='out').reduce((s,t)=>s+t.amount,0);
+      const expected = shift.cashOpen + totalIn - totalOut;
+      const diff     = (shift.cashActual||expected) - expected;
+      const typeColors = { morning:'#c9a84c', afternoon:'#2563eb', night:'#7c3aed' };
+
+      document.getElementById('detail-title').textContent =
+        `Chi tiết: ${SHIFT_NAMES[shift.type]} — ${shift.staff}`;
+      document.getElementById('detail-body').innerHTML = `
+        <!-- Header info -->
+        <div class="grid grid-cols-2 gap-3 mb-5">
+          <div class="p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+            <div class="text-xs text-gray-400 mb-1">Thời gian ca</div>
+            <div class="text-sm font-semibold text-gray-700">${fmtDate(shift.openAt)}</div>
+            <div class="text-xs text-gray-400 mt-0.5">→ ${fmtDate(shift.closeAt)}</div>
+          </div>
+          <div class="p-3 rounded-lg" style="background:#f8fafc;border:1px solid #e2e8f0;">
+            <div class="text-xs text-gray-400 mb-1">Tiền mặt</div>
+            <div class="text-sm">Đầu ca: <strong>${fmtPrice(shift.cashOpen)} đ</strong></div>
+            <div class="text-sm">Cuối ca: <strong class="${diff===0?'text-gray-700':diff>0?'text-green-600':'text-red-600'}">${fmtPrice(shift.cashActual||expected)} đ</strong></div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-4 gap-3 mb-5">
+          ${[
+            {label:'Giao dịch thu', value:shift.transactions.filter(t=>t.type==='in').length+' GD', color:'#16a34a',bg:'#f0fdf4'},
+            {label:'Tổng thu', value:fmtPrice(totalIn)+' đ', color:'#16a34a',bg:'#f0fdf4'},
+            {label:'Giao dịch chi', value:shift.transactions.filter(t=>t.type==='out').length+' GD', color:'#dc2626',bg:'#fef2f2'},
+            {label:'Chênh lệch két', value:(diff===0?'Khớp':(diff>0?'+':'')+fmtPrice(diff)+' đ'), color:diff===0?'#64748b':diff>0?'#16a34a':'#dc2626',bg:diff===0?'#f1f5f9':diff>0?'#f0fdf4':'#fef2f2'},
+          ].map(s=>`<div class="p-3 rounded-lg text-center" style="background:${s.bg};">
+            <div class="text-xs text-gray-400 mb-1">${s.label}</div>
+            <div class="font-bold text-sm" style="color:${s.color};">${s.value}</div>
+          </div>`).join('')}
+        </div>
+
+        <!-- Transactions timeline -->
+        <div class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Giao dịch trong ca</div>
+        <div class="space-y-2 mb-5">
+          ${shift.transactions.filter(t=>t.type!=='balance').map(t=>`
+            <div class="flex gap-3 items-start">
+              <div class="timeline-dot mt-1.5" style="background:${t.type==='in'?'#16a34a':'#dc2626'};"></div>
+              <div class="flex-1 flex justify-between items-start">
+                <div>
+                  <div class="text-sm text-gray-700">${t.desc}</div>
+                  <div class="text-xs text-gray-400">${t.time}</div>
+                </div>
+                <div class="font-semibold text-sm ml-4 ${t.type==='in'?'text-green-600':'text-red-500'}">
+                  ${t.type==='in'?'+':'−'}${fmtPrice(t.amount)} đ
+                </div>
+              </div>
+            </div>
+          `).join('') || '<div class="text-sm text-gray-400">Không có giao dịch nào.</div>'}
+        </div>
+
+        <!-- Handover note -->
+        ${shift.handoverNote ? `
+        <div class="handover-section">
+          <div class="text-xs font-bold text-yellow-700 uppercase tracking-wide mb-2">
+            <i class="fa-solid fa-triangle-exclamation mr-1"></i>Ghi chú bàn giao
+          </div>
+          <div class="text-sm text-yellow-800">${shift.handoverNote}</div>
+        </div>` : ''}
+      `;
+      document.getElementById('detail-modal').style.display='flex';
+    }
+
+    // ── Modal helpers ──────────────────────────────────────────
+    function closeModal(id) { document.getElementById(id).style.display='none'; }
+    function closeBD(e,id)  { if(e.target.id===id) closeModal(id); }
+
+    // ── Init ───────────────────────────────────────────────────
+    // Set filter to today
+    const today = new Date();
+    const pad = n=>String(n).padStart(2,'0');
+    document.getElementById('filter-date').value =
+      `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+
+    renderBanner();
+    renderHistory();
+  </script>
+</body>
+</html>

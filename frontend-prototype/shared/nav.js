@@ -42,6 +42,24 @@
         { id: 'reports',      icon: 'fa-chart-bar',          label: 'Báo cáo lưu trú',        href: '10-reports.html' },
       ],
     },
+    {
+      label: 'Quản trị',
+      items: [
+        { id: 'users',        icon: 'fa-users-gear',         label: 'Người dùng',             href: '13-users.html' },
+        { id: 'roles',        icon: 'fa-user-shield',        label: 'Vai trò & Phân quyền',   href: '12-roles.html' },
+        { id: 'features',     icon: 'fa-shield-halved',      label: 'Chức năng & Quyền',      href: '11-features.html' },
+        { id: 'audit-log',    icon: 'fa-scroll',             label: 'Lịch sử hoạt động',      href: '15-audit-log.html' },
+      ],
+    },
+    {
+      label: 'Cấu hình',
+      items: [
+        { id: 'room-types',   icon: 'fa-layer-group',        label: 'Loại phòng',             href: '17-room-types.html' },
+        { id: 'rates',        icon: 'fa-tags',               label: 'Cấu hình giá',           href: '18-rates.html' },
+        { id: 'shifts',       icon: 'fa-clock-rotate-left',  label: 'Ca trực',                href: '19-shifts.html' },
+        { id: 'settings',     icon: 'fa-sliders',            label: 'Cài đặt hệ thống',       href: '16-settings.html' },
+      ],
+    },
   ];
 
   const active = window.ACTIVE_PAGE || 'dashboard';
@@ -111,6 +129,12 @@
           </div>
           <div style="color:rgba(255,255,255,.4);font-size:11px;">${roleLabel}</div>
         </div>
+        <a href="14-profile.html" title="Trang cá nhân"
+           style="color:rgba(255,255,255,.35);text-decoration:none;padding:4px;transition:color .15s;margin-right:2px;"
+           onmouseover="this.style.color='rgba(255,255,255,.8)'"
+           onmouseout="this.style.color='rgba(255,255,255,.35)'">
+          <i class="fa-solid fa-gear" style="font-size:13px;"></i>
+        </a>
         <a href="01-login.html" title="Đăng xuất"
            style="color:rgba(255,255,255,.35);text-decoration:none;padding:4px;transition:color .15s;"
            onmouseover="this.style.color='rgba(255,255,255,.8)'"

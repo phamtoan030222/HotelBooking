@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nhật ký hoạt động — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    /* ── Avatar initials ──────────────────────────────────────── */
+    .avatar-circle {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+
+    /* ── Module tag ───────────────────────────────────────────── */
+    .module-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; padding: 2px 8px;
+      border-radius: 6px; white-space: nowrap; text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    /* ── Action badge (no dot) ────────────────────────────────── */
+    .action-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; padding: 3px 9px;
+      border-radius: 9999px; white-space: nowrap; text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    /* ── Filter bar ───────────────────────────────────────────── */
+    .filter-bar {
+      display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; }
+    .filter-label { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }
+    .filter-control {
+      height: 36px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px;
+      font-size: 13px; color: #1e293b; background: #fff; outline: none;
+      transition: border-color .2s, box-shadow .2s; cursor: pointer;
+    }
+    .filter-control:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+
+    /* ── Stat card accent ─────────────────────────────────────── */
+    .stat-audit { border-top: 3px solid; }
+    .stat-audit.total  { border-color: #6366f1; }
+    .stat-audit.today  { border-color: #0ea5e9; }
+    .stat-audit.users  { border-color: #22c55e; }
+    .stat-audit.delete { border-color: #ef4444; }
+
+    /* ── Detail modal layout ──────────────────────────────────── */
+    .detail-row {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-key { width: 140px; flex-shrink: 0; font-weight: 600; color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding-top: 1px; }
+    .detail-val { color: #1e293b; flex: 1; line-height: 1.5; }
+
+    .diff-box {
+      border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; font-size: 12px; font-family: monospace;
+    }
+    .diff-before { background: #fff5f5; padding: 8px 12px; border-bottom: 1px solid #fee2e2; color: #b91c1c; }
+    .diff-after  { background: #f0fdf4; padding: 8px 12px; color: #166534; }
+    .diff-label  { font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; letter-spacing: .06em; }
+
+    /* ── Pagination ───────────────────────────────────────────── */
+    .page-btn {
+      min-width: 32px; height: 32px; padding: 0 8px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600; border: 1px solid #e2e8f0;
+      background: #fff; color: #374151; cursor: pointer; transition: all .15s;
+    }
+    .page-btn:hover { background: #f1f5f9; }
+    .page-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .page-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Toast ────────────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: #1e293b; color: #fff; padding: 12px 20px;
+      border-radius: 10px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2);
+      display: flex; align-items: center; gap: 10px;
+      z-index: 999; opacity: 0; transform: translateY(12px);
+      transition: opacity .25s, transform .25s; pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Detail button */
+    .btn-detail {
+      width: 30px; height: 30px; border-radius: 7px; border: 1px solid #e2e8f0;
+      background: #f8fafc; color: #64748b; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; transition: all .15s;
+    }
+    .btn-detail:hover { background: #e0e7ff; color: #4338ca; border-color: #c7d2fe; }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = 'audit-log';</script>
+<script src="shared/nav.js"></script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-clock-rotate-left" style="color:var(--navy);font-size:18px;"></i>
+        <span style="font-weight:600;font-size:16px;color:var(--navy);">Nhật ký hoạt động</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:12px;color:#94a3b8;" id="last-updated">Cập nhật lúc 09:42:15</span>
+        <button class="btn btn-ghost btn-sm" onclick="exportLogs()">
+          <i class="fa-solid fa-file-arrow-down"></i> Xuất Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- Page content -->
+    <div class="page-content" style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Stats row -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+        <div class="card stat-audit total" style="padding:16px 20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Tổng hành động</div>
+            <div style="background:#ede9fe;border-radius:8px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+              <i class="fa-solid fa-list-check" style="color:#7c3aed;font-size:16px;"></i>
+            </div>
+          </div>
+          <div class="stat-value" id="stat-total">30</div>
+          <div class="stat-label">Tổng cộng 7 ngày qua</div>
+        </div>
+
+        <div class="card stat-audit today" style="padding:16px 20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Hôm nay</div>
+            <div style="background:#e0f2fe;border-radius:8px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+              <i class="fa-solid fa-calendar-day" style="color:#0284c7;font-size:16px;"></i>
+            </div>
+          </div>
+          <div class="stat-value" id="stat-today">9</div>
+          <div class="stat-label">Ngày 23/06/2026</div>
+        </div>
+
+        <div class="card stat-audit users" style="padding:16px 20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Người dùng hoạt động</div>
+            <div style="background:#dcfce7;border-radius:8px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+              <i class="fa-solid fa-users" style="color:#16a34a;font-size:16px;"></i>
+            </div>
+          </div>
+          <div class="stat-value" id="stat-users">4</div>
+          <div class="stat-label">Tài khoản trong 7 ngày</div>
+        </div>
+
+        <div class="card stat-audit delete" style="padding:16px 20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Hành động xóa</div>
+            <div style="background:#fee2e2;border-radius:8px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+              <i class="fa-solid fa-trash" style="color:#dc2626;font-size:16px;"></i>
+            </div>
+          </div>
+          <div class="stat-value" style="color:#dc2626;" id="stat-delete">3</div>
+          <div class="stat-label">Cần chú ý kiểm tra</div>
+        </div>
+      </div>
+
+      <!-- Filter card -->
+      <div class="card" style="padding:16px 20px;">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <span class="filter-label">Từ ngày</span>
+            <input type="date" id="f-from" class="filter-control" value="2026-06-17" style="width:140px;" />
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Đến ngày</span>
+            <input type="date" id="f-to" class="filter-control" value="2026-06-23" style="width:140px;" />
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Người dùng</span>
+            <select id="f-user" class="filter-control" style="width:170px;">
+              <option value="">Tất cả</option>
+              <option value="le_tan_01">Nguyễn Văn An (le_tan_01)</option>
+              <option value="manager_01">Trần Thị Bích (manager_01)</option>
+              <option value="admin_01">Nguyễn Quản Trị (admin_01)</option>
+              <option value="le_tan_02">Phạm Thị Bình (le_tan_02)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Module</span>
+            <select id="f-module" class="filter-control" style="width:140px;">
+              <option value="">Tất cả</option>
+              <option>BOOKING</option>
+              <option>CHECKIN</option>
+              <option>STAY</option>
+              <option>CHECKOUT</option>
+              <option>ROOM</option>
+              <option>DEBT</option>
+              <option>REPORT</option>
+              <option>USER</option>
+              <option>ROLE</option>
+              <option>FEATURE</option>
+              <option>SYSTEM</option>
+              <option>LOGIN</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Loại hành động</span>
+            <select id="f-action" class="filter-control" style="width:155px;">
+              <option value="">Tất cả</option>
+              <option>CREATE</option>
+              <option>UPDATE</option>
+              <option>DELETE</option>
+              <option>VIEW</option>
+              <option>LOGIN</option>
+              <option>LOGOUT</option>
+              <option>EXPORT</option>
+              <option>CHECKIN</option>
+              <option>CHECKOUT</option>
+              <option>COLLECT</option>
+              <option>RESET_PASSWORD</option>
+              <option>LOCK</option>
+              <option>UNLOCK</option>
+            </select>
+          </div>
+          <div class="filter-group" style="flex:1;min-width:200px;">
+            <span class="filter-label">Tìm trong chi tiết</span>
+            <div style="position:relative;">
+              <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:12px;"></i>
+              <input type="text" id="f-search" class="filter-control" placeholder="Nhập từ khóa..." style="width:100%;padding-left:30px;" />
+            </div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">&nbsp;</span>
+            <button class="btn btn-ghost btn-sm" onclick="resetFilters()" style="height:36px;">
+              <i class="fa-solid fa-rotate-left"></i> Đặt lại
+            </button>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">&nbsp;</span>
+            <button class="btn btn-primary btn-sm" onclick="applyFilters()" style="height:36px;background:var(--navy);">
+              <i class="fa-solid fa-filter"></i> Lọc
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table card -->
+      <div class="card">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <i class="fa-solid fa-table-list" style="color:var(--navy);"></i>
+            <span class="card-title">Danh sách nhật ký</span>
+            <span id="result-count" style="font-size:12px;background:#f1f5f9;border-radius:9999px;padding:2px 10px;color:#64748b;font-weight:600;"></span>
+          </div>
+          <div style="font-size:12px;color:#94a3b8;">Hiển thị 15 bản ghi / trang</div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:44px;">STT</th>
+                <th>Thời gian</th>
+                <th>Người dùng</th>
+                <th>Module</th>
+                <th>Hành động</th>
+                <th style="min-width:260px;">Chi tiết</th>
+                <th>IP</th>
+                <th style="width:60px;text-align:center;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-top:1px solid #f1f5f9;">
+          <div style="font-size:13px;color:#64748b;" id="page-info"></div>
+          <div id="pagination" style="display:flex;align-items:center;gap:6px;"></div>
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+<!-- Detail Modal -->
+<div class="modal-backdrop hidden" id="detail-modal" onclick="closeModal(event)">
+  <div class="modal-box" style="max-width:620px;" onclick="event.stopPropagation()">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #f1f5f9;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="background:#e0e7ff;border-radius:9px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;">
+          <i class="fa-solid fa-circle-info" style="color:#4338ca;font-size:16px;"></i>
+        </div>
+        <div>
+          <div style="font-size:15px;font-weight:700;color:#1e293b;">Chi tiết nhật ký</div>
+          <div style="font-size:12px;color:#94a3b8;" id="modal-id-label">#LOG-001</div>
+        </div>
+      </div>
+      <button onclick="document.getElementById('detail-modal').classList.add('hidden')"
+        style="border:none;background:none;font-size:18px;color:#94a3b8;cursor:pointer;padding:4px;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div style="padding:16px 24px 24px;" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"><i class="fa-solid fa-circle-check" style="color:#22c55e;"></i> <span id="toast-msg"></span></div>
+
+<script>
+/* ============================================================
+   MOCK DATA — 30 audit log entries
+   ============================================================ */
+const LOGS = [
+  { id:1,  ts:'23/06/2026 09:42:15', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'BOOKING',  action:'CREATE',         detail:'Tạo booking BK-20260623-0044 cho khách Phạm Thị Lan — phòng 403, 2 đêm',                      ip:'192.168.1.101' },
+  { id:2,  ts:'23/06/2026 09:30:02', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'DEBT',     action:'COLLECT',        detail:'Thu nợ CN-20260603-005 — 4.200.000 ₫, Hoàng Quốc Bảo, chuyển khoản',                         ip:'192.168.1.100' },
+  { id:3,  ts:'23/06/2026 09:15:47', userId:'U004', userName:'Phạm Thị Bình',    username:'le_tan_02',  module:'CHECKIN',  action:'CHECKIN',        detail:'Check-in booking BK-20260623-0041, khách Lê Văn Khoa — phòng 201',                            ip:'192.168.1.102' },
+  { id:4,  ts:'23/06/2026 08:58:30', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'USER',     action:'RESET_PASSWORD', detail:'Đặt lại mật khẩu tài khoản le_tan_02 (Phạm Thị Bình) theo yêu cầu',                           ip:'192.168.1.99'  },
+  { id:5,  ts:'23/06/2026 08:45:11', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'BOOKING',  action:'UPDATE',         detail:'Cập nhật booking BK-20260622-0039 — đổi phòng từ 302 sang 304 do yêu cầu khách',               ip:'192.168.1.101' },
+  { id:6,  ts:'23/06/2026 08:30:00', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'REPORT',   action:'EXPORT',         detail:'Xuất báo cáo doanh thu tháng 05/2026 — định dạng Excel, 47 bản ghi',                           ip:'192.168.1.100' },
+  { id:7,  ts:'23/06/2026 08:15:03', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'ROLE',     action:'UPDATE',         detail:'Cập nhật vai trò "Lễ tân" — thêm quyền xem báo cáo doanh thu ngày',                           ip:'192.168.1.99'  },
+  { id:8,  ts:'23/06/2026 08:01:22', userId:'U004', userName:'Phạm Thị Bình',    username:'le_tan_02',  module:'LOGIN',    action:'LOGIN',          detail:'Đăng nhập thành công từ trình duyệt Chrome 125, Windows 11',                                   ip:'192.168.1.102' },
+  { id:9,  ts:'23/06/2026 07:58:44', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'LOGIN',    action:'LOGIN',          detail:'Đăng nhập thành công từ trình duyệt Edge 124, Windows 11',                                     ip:'192.168.1.101' },
+  { id:10, ts:'22/06/2026 21:45:08', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'CHECKOUT', action:'CHECKOUT',       detail:'Check-out booking BK-20260619-0028, khách Nguyễn Minh Tuấn — tổng 6.800.000 ₫',               ip:'192.168.1.100' },
+  { id:11, ts:'22/06/2026 20:30:55', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'STAY',     action:'UPDATE',         detail:'Gia hạn lưu trú BK-20260620-0033, khách Bùi Thị Nga — thêm 1 đêm, phòng 105',                 ip:'192.168.1.101' },
+  { id:12, ts:'22/06/2026 18:20:17', userId:'U004', userName:'Phạm Thị Bình',    username:'le_tan_02',  module:'BOOKING',  action:'CREATE',         detail:'Tạo booking BK-20260622-0043 cho khách Đỗ Thanh Tùng — phòng 502, 3 đêm',                      ip:'192.168.1.102' },
+  { id:13, ts:'22/06/2026 16:05:33', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'ROOM',     action:'UPDATE',         detail:'Cập nhật trạng thái phòng 301 → Đang dọn dẹp sau check-out',                                   ip:'192.168.1.100' },
+  { id:14, ts:'22/06/2026 14:52:09', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'FEATURE',  action:'UPDATE',         detail:'Bật tính năng "Nhắc nhở check-out tự động" — gửi SMS trước 2 tiếng',                           ip:'192.168.1.99'  },
+  { id:15, ts:'22/06/2026 13:30:41', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'DEBT',     action:'CREATE',         detail:'Ghi nhận công nợ mới CN-20260622-007 — Trần Văn Long, 2.500.000 ₫, hạn 30/06/2026',           ip:'192.168.1.101' },
+  { id:16, ts:'22/06/2026 11:18:27', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'USER',     action:'CREATE',         detail:'Tạo tài khoản mới le_tan_03 (Võ Thị Hoa) — vai trò Lễ tân, kích hoạt ngay',                    ip:'192.168.1.99'  },
+  { id:17, ts:'22/06/2026 10:44:50', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'REPORT',   action:'VIEW',           detail:'Xem báo cáo công suất phòng tuần 24 (13–19/06/2026) — công suất trung bình 78%',               ip:'192.168.1.100' },
+  { id:18, ts:'22/06/2026 09:05:16', userId:'U004', userName:'Phạm Thị Bình',    username:'le_tan_02',  module:'BOOKING',  action:'DELETE',         detail:'Hủy booking BK-20260622-0040, khách Phan Văn Đức — lý do: khách yêu cầu hủy',                  ip:'192.168.1.102' },
+  { id:19, ts:'21/06/2026 22:10:03', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'LOGIN',    action:'LOGOUT',         detail:'Đăng xuất sau ca làm việc buổi tối',                                                           ip:'192.168.1.101' },
+  { id:20, ts:'21/06/2026 17:35:48', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'ROOM',     action:'UPDATE',         detail:'Cập nhật giá phòng Deluxe 402 — tăng 15% áp dụng từ 01/07/2026',                               ip:'192.168.1.100' },
+  { id:21, ts:'21/06/2026 15:22:34', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'SYSTEM',   action:'UPDATE',         detail:'Cập nhật cấu hình hệ thống — múi giờ UTC+7, định dạng tiền tệ VND',                            ip:'192.168.1.99'  },
+  { id:22, ts:'21/06/2026 13:14:09', userId:'U004', userName:'Phạm Thị Bình',    username:'le_tan_02',  module:'CHECKIN',  action:'CHECKIN',        detail:'Check-in booking BK-20260621-0036, khách Lý Thị Mai — phòng 103, đến sớm 2 tiếng',             ip:'192.168.1.102' },
+  { id:23, ts:'21/06/2026 11:08:55', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'USER',     action:'LOCK',           detail:'Khóa tài khoản temp_01 — lý do: không hoạt động 30 ngày, theo chính sách bảo mật',              ip:'192.168.1.99'  },
+  { id:24, ts:'21/06/2026 09:50:21', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'DEBT',     action:'COLLECT',        detail:'Thu nợ CN-20260601-003 — 1.800.000 ₫, Nguyễn Thị Cúc, tiền mặt',                              ip:'192.168.1.100' },
+  { id:25, ts:'20/06/2026 20:15:37', userId:'U003', userName:'Nguyễn Văn An',    username:'le_tan_01',  module:'BOOKING',  action:'DELETE',         detail:'Xóa booking nháp BK-20260620-DRAFT-002 — chưa xác nhận, hết hạn giữ phòng',                    ip:'192.168.1.101' },
+  { id:26, ts:'20/06/2026 16:40:12', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'ROLE',     action:'CREATE',         detail:'Tạo vai trò mới "Kế toán" — 12 quyền, chưa gán cho tài khoản nào',                             ip:'192.168.1.99'  },
+  { id:27, ts:'20/06/2026 14:28:00', userId:'U002', userName:'Trần Thị Bích',    username:'manager_01', module:'CHECKOUT', action:'CHECKOUT',       detail:'Check-out booking BK-20260617-0021, khách Vũ Đình Khánh — tổng 9.450.000 ₫, đặt thêm dịch vụ', ip:'192.168.1.100' },
+  { id:28, ts:'19/06/2026 11:55:43', userId:'U004', userName:'Phạm Thị Bình',    username:'le_tan_02',  module:'STAY',     action:'VIEW',           detail:'Xem chi tiết lưu trú BK-20260617-0022, khách Hoàng Anh Tú — phòng 204',                         ip:'192.168.1.102' },
+  { id:29, ts:'18/06/2026 10:22:18', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'FEATURE',  action:'DELETE',         detail:'Xóa tính năng thử nghiệm "Đặt phòng QR" — chưa đủ điều kiện phát hành',                        ip:'192.168.1.99'  },
+  { id:30, ts:'17/06/2026 09:00:05', userId:'U001', userName:'Nguyễn Quản Trị',  username:'admin_01',   module:'SYSTEM',   action:'UNLOCK',         detail:'Mở khóa tài khoản manager_02 (Lê Quang Vinh) — xử lý xong vi phạm, tái kích hoạt',             ip:'192.168.1.99'  },
+];
+
+/* ── Update diff data for UPDATE actions ────────────────────── */
+const UPDATE_DIFFS = {
+  5:  { before: 'Phòng: 302\nNgày nhận: 23/06/2026\nNgày trả: 25/06/2026', after: 'Phòng: 304\nNgày nhận: 23/06/2026\nNgày trả: 25/06/2026' },
+  7:  { before: 'Quyền "Xem báo cáo": Không\nSố quyền: 8', after: 'Quyền "Xem báo cáo": Có\nSố quyền: 9' },
+  11: { before: 'Ngày trả phòng: 22/06/2026\nSố đêm: 2', after: 'Ngày trả phòng: 23/06/2026\nSố đêm: 3' },
+  13: { before: 'Trạng thái: Trống\nDọn dẹp: Chưa', after: 'Trạng thái: Đang dọn dẹp\nDọn dẹp: Đang xử lý' },
+  14: { before: 'Nhắc nhở check-out: Tắt', after: 'Nhắc nhở check-out: Bật (2 tiếng trước)' },
+  20: { before: 'Giá phòng Deluxe 402: 1.200.000 ₫/đêm\nÁp dụng: hiện tại', after: 'Giá phòng Deluxe 402: 1.380.000 ₫/đêm\nÁp dụng: từ 01/07/2026' },
+  21: { before: 'Múi giờ: UTC+0\nĐịnh dạng tiền tệ: USD', after: 'Múi giờ: UTC+7\nĐịnh dạng tiền tệ: VND' },
+};
+
+/* ============================================================
+   Helpers — badges & colors
+   ============================================================ */
+const ACTION_STYLE = {
+  LOGIN:          { bg:'#ede9fe', color:'#6d28d9', icon:'fa-right-to-bracket' },
+  LOGOUT:         { bg:'#f1f5f9', color:'#64748b', icon:'fa-right-from-bracket' },
+  CREATE:         { bg:'#dcfce7', color:'#15803d', icon:'fa-plus' },
+  UPDATE:         { bg:'#fff7ed', color:'#c2410c', icon:'fa-pen' },
+  DELETE:         { bg:'#fee2e2', color:'#dc2626', icon:'fa-trash' },
+  VIEW:           { bg:'#dbeafe', color:'#1d4ed8', icon:'fa-eye' },
+  EXPORT:         { bg:'#fef3c7', color:'#92400e', icon:'fa-file-arrow-down' },
+  CHECKIN:        { bg:'#dcfce7', color:'#15803d', icon:'fa-arrow-right-to-bracket' },
+  CHECKOUT:       { bg:'#fce7f3', color:'#be185d', icon:'fa-arrow-right-from-bracket' },
+  COLLECT:        { bg:'#dcfce7', color:'#15803d', icon:'fa-hand-holding-dollar' },
+  RESET_PASSWORD: { bg:'#fff7ed', color:'#c2410c', icon:'fa-key' },
+  LOCK:           { bg:'#fee2e2', color:'#dc2626', icon:'fa-lock' },
+  UNLOCK:         { bg:'#dcfce7', color:'#15803d', icon:'fa-lock-open' },
+};
+
+const MODULE_STYLE = {
+  BOOKING:  { bg:'#dbeafe', color:'#1d4ed8', icon:'fa-calendar-check' },
+  CHECKIN:  { bg:'#ede9fe', color:'#6d28d9', icon:'fa-door-open' },
+  STAY:     { bg:'#ccfbf1', color:'#0f766e', icon:'fa-bed' },
+  CHECKOUT: { bg:'#fce7f3', color:'#be185d', icon:'fa-door-closed' },
+  ROOM:     { bg:'#fef3c7', color:'#92400e', icon:'fa-hotel' },
+  DEBT:     { bg:'#fed7aa', color:'#c2410c', icon:'fa-file-invoice-dollar' },
+  REPORT:   { bg:'#e0e7ff', color:'#4338ca', icon:'fa-chart-bar' },
+  USER:     { bg:'#f1f5f9', color:'#475569', icon:'fa-user' },
+  ROLE:     { bg:'#faf5ff', color:'#7e22ce', icon:'fa-user-shield' },
+  FEATURE:  { bg:'#cffafe', color:'#0e7490', icon:'fa-sliders' },
+  SYSTEM:   { bg:'#f4f4f5', color:'#52525b', icon:'fa-gear' },
+  LOGIN:    { bg:'#d1fae5', color:'#065f46', icon:'fa-circle-user' },
+};
+
+const AVATAR_COLORS = {
+  'le_tan_01':  '#2563eb',
+  'manager_01': '#7c3aed',
+  'admin_01':   '#dc2626',
+  'le_tan_02':  '#0891b2',
+};
+
+function getInitials(name) {
+  const parts = name.trim().split(' ');
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function actionBadge(action) {
+  const s = ACTION_STYLE[action] || { bg:'#f1f5f9', color:'#64748b', icon:'fa-circle' };
+  return `<span class="action-badge" style="background:${s.bg};color:${s.color};">
+    <i class="fa-solid ${s.icon}" style="font-size:9px;"></i>${action}
+  </span>`;
+}
+
+function moduleTag(module) {
+  const s = MODULE_STYLE[module] || { bg:'#f1f5f9', color:'#64748b', icon:'fa-circle' };
+  return `<span class="module-tag" style="background:${s.bg};color:${s.color};">
+    <i class="fa-solid ${s.icon}" style="font-size:9px;"></i>${module}
+  </span>`;
+}
+
+function userCell(log) {
+  const col = AVATAR_COLORS[log.username] || '#64748b';
+  const initials = getInitials(log.userName);
+  return `<div style="display:flex;align-items:center;gap:9px;">
+    <div class="avatar-circle" style="background:${col};">${initials}</div>
+    <div>
+      <div style="font-weight:600;font-size:13px;color:#1e293b;">${log.userName}</div>
+      <div style="font-size:11px;color:#94a3b8;font-family:monospace;">${log.username}</div>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   State & Filtering
+   ============================================================ */
+let filtered = [...LOGS];
+let currentPage = 1;
+const PER_PAGE = 15;
+
+function parseDate(ts) {
+  // ts format: DD/MM/YYYY HH:mm:ss
+  const [d, m, y] = ts.split(' ')[0].split('/');
+  return new Date(`${y}-${m}-${d}`);
+}
+
+function applyFilters() {
+  const fromVal = document.getElementById('f-from').value;
+  const toVal   = document.getElementById('f-to').value;
+  const user    = document.getElementById('f-user').value;
+  const module  = document.getElementById('f-module').value;
+  const action  = document.getElementById('f-action').value;
+  const search  = document.getElementById('f-search').value.toLowerCase().trim();
+
+  const from = fromVal ? new Date(fromVal) : null;
+  const to   = toVal   ? new Date(toVal)   : null;
+  if (to) to.setHours(23,59,59,999);
+
+  filtered = LOGS.filter(log => {
+    const d = parseDate(log.ts);
+    if (from && d < from) return false;
+    if (to   && d > to)   return false;
+    if (user   && log.username !== user)   return false;
+    if (module && log.module   !== module) return false;
+    if (action && log.action   !== action) return false;
+    if (search && !log.detail.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  currentPage = 1;
+  updateStats();
+  render();
+}
+
+function resetFilters() {
+  document.getElementById('f-from').value   = '2026-06-17';
+  document.getElementById('f-to').value     = '2026-06-23';
+  document.getElementById('f-user').value   = '';
+  document.getElementById('f-module').value = '';
+  document.getElementById('f-action').value = '';
+  document.getElementById('f-search').value = '';
+  applyFilters();
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent  = filtered.length;
+  const today = filtered.filter(l => l.ts.startsWith('23/06/2026')).length;
+  document.getElementById('stat-today').textContent  = today;
+  const users = new Set(filtered.map(l => l.username)).size;
+  document.getElementById('stat-users').textContent  = users;
+  const dels  = filtered.filter(l => l.action === 'DELETE' || l.action === 'LOCK').length;
+  document.getElementById('stat-delete').textContent = dels;
+}
+
+/* ============================================================
+   Render table
+   ============================================================ */
+function render() {
+  const tbody = document.getElementById('log-tbody');
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  if (currentPage > pages) currentPage = pages;
+
+  const start = (currentPage - 1) * PER_PAGE;
+  const slice = filtered.slice(start, start + PER_PAGE);
+
+  document.getElementById('result-count').textContent = `${total} bản ghi`;
+  document.getElementById('page-info').textContent =
+    total === 0 ? 'Không có kết quả' :
+    `Hiển thị ${start + 1}–${Math.min(start + PER_PAGE, total)} / ${total}`;
+
+  if (slice.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:#94a3b8;">
+      <i class="fa-solid fa-inbox" style="font-size:28px;display:block;margin-bottom:8px;"></i>
+      Không tìm thấy bản ghi nào
+    </td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map((log, i) => `
+      <tr>
+        <td style="font-size:12px;color:#94a3b8;font-weight:600;">${start + i + 1}</td>
+        <td>
+          <div style="font-size:13px;font-weight:600;color:#1e293b;white-space:nowrap;">${log.ts.split(' ')[1]}</div>
+          <div style="font-size:11px;color:#94a3b8;">${log.ts.split(' ')[0]}</div>
+        </td>
+        <td>${userCell(log)}</td>
+        <td>${moduleTag(log.module)}</td>
+        <td>${actionBadge(log.action)}</td>
+        <td style="max-width:300px;">
+          <div style="font-size:12px;color:#374151;line-height:1.5;white-space:normal;">${log.detail}</div>
+        </td>
+        <td><code style="font-size:11px;background:#f1f5f9;padding:2px 7px;border-radius:5px;color:#475569;">${log.ip}</code></td>
+        <td style="text-align:center;">
+          <button class="btn-detail" onclick="openDetail(${log.id})" title="Xem chi tiết">
+            <i class="fa-solid fa-eye"></i>
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  renderPagination(pages);
+}
+
+function renderPagination(pages) {
+  const container = document.getElementById('pagination');
+  if (pages <= 1) { container.innerHTML = ''; return; }
+
+  let html = `<button class="page-btn" ${currentPage===1?'disabled':''} onclick="goPage(${currentPage-1})">
+    <i class="fa-solid fa-chevron-left" style="font-size:10px;"></i>
+  </button>`;
+
+  for (let p = 1; p <= pages; p++) {
+    if (p === 1 || p === pages || Math.abs(p - currentPage) <= 1) {
+      html += `<button class="page-btn ${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    } else if (Math.abs(p - currentPage) === 2) {
+      html += `<span style="font-size:12px;color:#94a3b8;padding:0 2px;">…</span>`;
+    }
+  }
+
+  html += `<button class="page-btn" ${currentPage===pages?'disabled':''} onclick="goPage(${currentPage+1})">
+    <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i>
+  </button>`;
+
+  container.innerHTML = html;
+}
+
+function goPage(p) {
+  currentPage = p;
+  render();
+  document.querySelector('.page-content').scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ============================================================
+   Detail Modal
+   ============================================================ */
+function openDetail(id) {
+  const log = LOGS.find(l => l.id === id);
+  if (!log) return;
+
+  document.getElementById('modal-id-label').textContent = `#LOG-${String(id).padStart(3,'0')}`;
+
+  const aStyle = ACTION_STYLE[log.action] || { bg:'#f1f5f9', color:'#64748b', icon:'fa-circle' };
+  const mStyle = MODULE_STYLE[log.module] || { bg:'#f1f5f9', color:'#64748b', icon:'fa-circle' };
+  const col    = AVATAR_COLORS[log.username] || '#64748b';
+  const initials = getInitials(log.userName);
+
+  let diffSection = '';
+  if (log.action === 'UPDATE' && UPDATE_DIFFS[id]) {
+    const diff = UPDATE_DIFFS[id];
+    diffSection = `
+    <div class="detail-row">
+      <div class="detail-key">Dữ liệu thay đổi</div>
+      <div class="detail-val">
+        <div class="diff-box">
+          <div class="diff-before">
+            <div class="diff-label">— Trước</div>
+            <pre style="margin:0;white-space:pre-wrap;font-family:monospace;">${diff.before}</pre>
+          </div>
+          <div class="diff-after">
+            <div class="diff-label">+ Sau</div>
+            <pre style="margin:0;white-space:pre-wrap;font-family:monospace;">${diff.after}</pre>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('modal-body').innerHTML = `
+    <div class="detail-row">
+      <div class="detail-key">Thời gian</div>
+      <div class="detail-val">
+        <span style="font-weight:700;font-size:14px;color:#1e293b;">${log.ts}</span>
+      </div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-key">Người dùng</div>
+      <div class="detail-val">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="avatar-circle" style="background:${col};">${initials}</div>
+          <div>
+            <div style="font-weight:700;color:#1e293b;">${log.userName}</div>
+            <div style="font-size:12px;color:#94a3b8;font-family:monospace;">${log.username} · ID: ${log.userId}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-key">Module</div>
+      <div class="detail-val">${moduleTag(log.module)}</div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-key">Hành động</div>
+      <div class="detail-val">${actionBadge(log.action)}</div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-key">Chi tiết</div>
+      <div class="detail-val" style="font-size:13px;line-height:1.6;color:#374151;">${log.detail}</div>
+    </div>
+    ${diffSection}
+    <div class="detail-row">
+      <div class="detail-key">Địa chỉ IP</div>
+      <div class="detail-val">
+        <code style="background:#f1f5f9;padding:3px 10px;border-radius:6px;font-size:13px;color:#1e293b;">${log.ip}</code>
+        <span style="font-size:11px;color:#94a3b8;margin-left:8px;">Mạng nội bộ</span>
+      </div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-key">Mã nhật ký</div>
+      <div class="detail-val" style="font-family:monospace;font-size:12px;color:#64748b;">
+        LOG-${String(id).padStart(3,'0')}-${log.ts.replace(/[\/ :]/g,'').substring(0,14)}
+      </div>
+    </div>
+    <div style="margin-top:16px;padding-top:16px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;">
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('detail-modal').classList.add('hidden')">
+        <i class="fa-solid fa-xmark"></i> Đóng
+      </button>
+    </div>
+  `;
+
+  document.getElementById('detail-modal').classList.remove('hidden');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('detail-modal')) {
+    document.getElementById('detail-modal').classList.add('hidden');
+  }
+}
+
+/* ============================================================
+   Export + Toast
+   ============================================================ */
+function exportLogs() {
+  showToast('Đang xuất... (demo) — tính năng sẽ tải file Excel');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ============================================================
+   Keyboard: Escape closes modal
+   ============================================================ */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('detail-modal').classList.add('hidden');
+});
+
+/* ── Live search on Enter or input ─────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('f-search').addEventListener('keydown', e => {
+    if (e.key === 'Enter') applyFilters();
+  });
+  /* init */
+  applyFilters();
+});
+</script>
+</body>
+</html>

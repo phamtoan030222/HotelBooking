@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chức năng & Quyền — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    /* Tree */
+    .tree-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 16px 7px 0; border-bottom: 1px solid #f8fafc;
+      transition: background .1s;
+    }
+    .tree-row:hover { background: #f8fafc; }
+    .expand-btn {
+      width: 20px; height: 20px; border: none; background: none;
+      cursor: pointer; color: #94a3b8; flex-shrink: 0; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .expand-btn i { transition: transform .2s; font-size: 10px; }
+    .expand-btn i.open { transform: rotate(90deg); }
+    .invisible-btn { width: 20px; flex-shrink: 0; }
+    .feature-name { font-size: 13px; font-weight: 500; flex: 1; min-width: 0; }
+    .code-tag {
+      font-size: 11px; font-family: monospace; background: #f1f5f9;
+      border: 1px solid #e2e8f0; border-radius: 4px; padding: 1px 6px;
+      color: #475569; white-space: nowrap;
+    }
+    .path-tag {
+      font-size: 11px; font-family: monospace; color: #6366f1;
+      background: #eef2ff; border-radius: 4px; padding: 1px 6px;
+      max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .order-badge {
+      font-size: 10px; font-weight: 700; color: #94a3b8; width: 28px;
+      text-align: center; flex-shrink: 0;
+    }
+    .type-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 9999px;
+      white-space: nowrap;
+    }
+    .type-menu { background: #ede9fe; color: #7c3aed; }
+    .type-api  { background: #dcfce7; color: #16a34a; }
+    .method-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+      white-space: nowrap; font-family: monospace;
+    }
+    .m-get    { background: #dcfce7; color: #15803d; }
+    .m-post   { background: #dbeafe; color: #1d4ed8; }
+    .m-put    { background: #fff7ed; color: #c2410c; }
+    .m-delete { background: #fee2e2; color: #dc2626; }
+    .m-patch  { background: #fdf4ff; color: #9333ea; }
+    .action-btn {
+      padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 500;
+      border: 1px solid #e2e8f0; cursor: pointer; background: #fff;
+      color: #374151; transition: all .15s; white-space: nowrap;
+    }
+    .action-btn:hover { background: #f1f5f9; }
+    .action-btn.danger:hover { background: #fee2e2; color: #dc2626; border-color: #fca5a5; }
+    .action-btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .action-btn.primary:hover { background: #152b47; }
+
+    /* Table (API tab) */
+    .api-table th, .api-table td { padding: 10px 14px; text-align: left; font-size: 13px; }
+    .api-table th { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; background: #f8fafc; }
+    .api-table tr:hover td { background: #f8fafc; }
+    .api-table td:first-child { color: #94a3b8; font-size: 12px; }
+
+    /* Tabs */
+    .view-tab { padding: 7px 16px; font-size: 13px; font-weight: 500; border: none; cursor: pointer;
+      border-bottom: 2px solid transparent; background: none; color: #64748b; }
+    .view-tab.active { color: var(--navy); border-bottom-color: var(--navy); font-weight: 600; }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = 'features';</script>
+<script src="shared/nav.js"></script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+  <div class="main-area">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-shield-halved" style="color:var(--navy);font-size:18px;"></i>
+        <span style="font-weight:600;font-size:16px;color:var(--navy);">Quản lý chức năng & Quyền</span>
+      </div>
+      <div class="topbar-right" style="display:flex;gap:8px;">
+        <button class="btn btn-outline" onclick="expandAll()" style="font-size:12px;">
+          <i class="fa-solid fa-maximize"></i> Mở rộng tất cả
+        </button>
+        <button class="btn btn-primary" onclick="openAddModal(null)" style="font-size:13px;">
+          <i class="fa-solid fa-plus"></i> Thêm chức năng
+        </button>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content-scroll" style="flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px;">
+
+      <!-- Stats row -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;">
+        <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:12px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:#ede9fe;display:flex;align-items:center;justify-content:center;">
+            <i class="fa-solid fa-sitemap" style="color:#7c3aed;font-size:16px;"></i>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Menu</div>
+            <div style="font-size:22px;font-weight:700;color:#0f172a;" id="stat-menu">0</div>
+          </div>
+        </div>
+        <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:12px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:#dcfce7;display:flex;align-items:center;justify-content:center;">
+            <i class="fa-solid fa-plug" style="color:#16a34a;font-size:16px;"></i>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">API</div>
+            <div style="font-size:22px;font-weight:700;color:#0f172a;" id="stat-api">0</div>
+          </div>
+        </div>
+        <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:12px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:#fff7ed;display:flex;align-items:center;justify-content:center;">
+            <i class="fa-solid fa-layer-group" style="color:#d97706;font-size:16px;"></i>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Nhóm cha</div>
+            <div style="font-size:22px;font-weight:700;color:#0f172a;" id="stat-groups">0</div>
+          </div>
+        </div>
+        <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:12px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:#f0fdf4;display:flex;align-items:center;justify-content:center;">
+            <i class="fa-solid fa-user-shield" style="color:#16a34a;font-size:16px;"></i>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;">Tổng quyền</div>
+            <div style="font-size:22px;font-weight:700;color:#0f172a;" id="stat-total">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main panel -->
+      <div class="card" style="padding:0;overflow:hidden;">
+        <!-- Tabs + search -->
+        <div style="display:flex;align-items:center;border-bottom:1px solid #e2e8f0;padding:0 16px;gap:4px;">
+          <button class="view-tab active" id="tab-menu" onclick="switchTab('menu')">
+            <i class="fa-solid fa-sitemap" style="margin-right:5px;font-size:12px;"></i>MENU
+            <span id="tab-menu-count" style="margin-left:5px;font-size:10px;background:#ede9fe;color:#7c3aed;padding:1px 6px;border-radius:9999px;font-weight:700;"></span>
+          </button>
+          <button class="view-tab" id="tab-api" onclick="switchTab('api')">
+            <i class="fa-solid fa-plug" style="margin-right:5px;font-size:12px;"></i>API
+            <span id="tab-api-count" style="margin-left:5px;font-size:10px;background:#dcfce7;color:#16a34a;padding:1px 6px;border-radius:9999px;font-weight:700;"></span>
+          </button>
+          <div style="flex:1;"></div>
+          <div style="position:relative;margin:8px 0;">
+            <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:12px;"></i>
+            <input type="text" id="searchInput" placeholder="Tìm theo tên, mã, đường dẫn..."
+              oninput="renderCurrent()"
+              style="padding:6px 12px 6px 30px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;outline:none;width:260px;" />
+          </div>
+        </div>
+
+        <!-- MENU tab -->
+        <div id="panel-menu">
+          <!-- Tree header -->
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">
+            <div style="width:20px;flex-shrink:0;"></div>
+            <div style="width:16px;flex-shrink:0;"></div>
+            <div style="flex:1;">Tên chức năng</div>
+            <div style="width:160px;">Mã chức năng</div>
+            <div style="width:40px;text-align:center;">STT</div>
+            <div style="width:200px;">Đường dẫn</div>
+            <div style="width:130px;text-align:right;padding-right:16px;">Thao tác</div>
+          </div>
+          <div id="menuTree"></div>
+        </div>
+
+        <!-- API tab -->
+        <div id="panel-api" style="display:none;">
+          <div style="overflow-x:auto;">
+            <table class="api-table" style="width:100%;border-collapse:collapse;">
+              <thead>
+                <tr>
+                  <th style="width:36px;">#</th>
+                  <th>Mã chức năng</th>
+                  <th>Tên chức năng</th>
+                  <th>Nhóm cha</th>
+                  <th>Đường dẫn</th>
+                  <th>Method</th>
+                  <th style="text-align:right;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="apiTable"></tbody>
+            </table>
+          </div>
+          <div id="apiEmpty" style="display:none;padding:48px;text-align:center;color:#94a3b8;">
+            <i class="fa-solid fa-plug" style="font-size:32px;opacity:.3;display:block;margin-bottom:12px;"></i>
+            Không tìm thấy API nào
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="featureModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:520px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modalTitle">
+        <i class="fa-solid fa-plus-circle" style="color:var(--gold);"></i> Thêm chức năng
+      </h3>
+      <button onclick="closeModal()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+
+      <!-- Mã chức năng -->
+      <div class="form-group">
+        <label class="form-label">Mã chức năng <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="f-code" class="form-control" placeholder="VD: BOOKING_CREATE"
+          style="font-family:monospace;text-transform:uppercase;"
+          oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9_]/g,'')" />
+        <div class="form-error" id="err-code" style="display:none;"></div>
+      </div>
+
+      <!-- STT -->
+      <div class="form-group">
+        <label class="form-label">Thứ tự (STT) <span style="color:#ef4444;">*</span></label>
+        <input type="number" id="f-order" class="form-control" placeholder="1" min="1" />
+        <div class="form-error" id="err-order" style="display:none;"></div>
+      </div>
+
+      <!-- Tên chức năng (full width) -->
+      <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Tên chức năng <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="f-name" class="form-control" placeholder="VD: Tạo booking mới" />
+        <div class="form-error" id="err-name" style="display:none;"></div>
+      </div>
+
+      <!-- Loại -->
+      <div class="form-group">
+        <label class="form-label">Loại <span style="color:#ef4444;">*</span></label>
+        <div style="display:flex;gap:12px;margin-top:6px;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;">
+            <input type="radio" name="f-type" value="MENU" checked onchange="onTypeChange()" />
+            <span class="type-badge type-menu" style="pointer-events:none;">MENU</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;">
+            <input type="radio" name="f-type" value="API" onchange="onTypeChange()" />
+            <span class="type-badge type-api" style="pointer-events:none;">API</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Mã chức năng cha -->
+      <div class="form-group">
+        <label class="form-label">Chức năng cha</label>
+        <select id="f-parent" class="form-control" style="font-size:13px;">
+          <option value="">— Không có (gốc) —</option>
+        </select>
+      </div>
+
+      <!-- Đường dẫn (full width) -->
+      <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Đường dẫn <span id="path-required" style="color:#ef4444;display:none;">*</span></label>
+        <input type="text" id="f-path" class="form-control"
+          placeholder="VD: /api/bookings  hoặc  03-booking-search.html" />
+        <div class="form-error" id="err-path" style="display:none;"></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:3px;" id="path-hint">
+          Tùy chọn — để trống nếu là nhóm menu
+        </div>
+      </div>
+
+      <!-- HTTP Method (chỉ hiện khi type = API) -->
+      <div class="form-group" id="method-group" style="grid-column:1/-1;display:none;">
+        <label class="form-label">HTTP Method <span style="color:#ef4444;">*</span></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="radio" name="f-method" value="GET" checked />
+            <span class="method-badge m-get">GET</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="radio" name="f-method" value="POST" />
+            <span class="method-badge m-post">POST</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="radio" name="f-method" value="PUT" />
+            <span class="method-badge m-put">PUT</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="radio" name="f-method" value="DELETE" />
+            <span class="method-badge m-delete">DELETE</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="radio" name="f-method" value="PATCH" />
+            <span class="method-badge m-patch">PATCH</span>
+          </label>
+        </div>
+        <div class="form-error" id="err-method" style="display:none;"></div>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-primary" onclick="saveFeature()" id="saveBtn">
+        <i class="fa-solid fa-check"></i> Lưu chức năng
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete confirm modal -->
+<div id="deleteModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:400px;">
+    <div class="modal-header">
+      <h3 class="modal-title" style="color:#dc2626;">
+        <i class="fa-solid fa-triangle-exclamation"></i> Xác nhận xóa
+      </h3>
+      <button onclick="closeDeleteModal()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:14px;color:#374151;" id="deleteMsg"></p>
+      <div id="deleteWarn" style="display:none;background:#fff7ed;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12px;color:#9a3412;border:1px solid #fed7aa;">
+        <i class="fa-solid fa-triangle-exclamation"></i> Chức năng này có các mục con. Xóa sẽ xóa toàn bộ cây con.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeDeleteModal()">Hủy</button>
+      <button class="btn" onclick="confirmDelete()"
+        style="background:#dc2626;color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">
+        <i class="fa-solid fa-trash"></i> Xóa
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:9999;display:none;
+  background:#1e293b;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);align-items:center;gap:10px;opacity:0;transition:opacity .3s;">
+  <i class="fa-solid fa-check-circle" style="color:#22c55e;" id="toastIcon"></i>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ── Mock data ──────────────────────────────────────────────
+let FEATURES = [
+  // ── MENU features ─────────────────────────────────────
+  { code:'DASHBOARD',      parentCode:null,            name:'Tổng quan',              type:'MENU', order:1,  path:'02-dashboard.html',    method:null },
+
+  { code:'BOOKING_GRP',    parentCode:null,            name:'Booking',                type:'MENU', order:2,  path:null,                   method:null },
+  { code:'BOOKING_NEW',    parentCode:'BOOKING_GRP',   name:'Đặt phòng mới',          type:'MENU', order:1,  path:'03-booking-search.html',method:null },
+  { code:'BOOKING_LIST',   parentCode:'BOOKING_GRP',   name:'Danh sách booking',      type:'MENU', order:2,  path:'04-booking-list.html', method:null },
+  { code:'CHECKIN',        parentCode:'BOOKING_GRP',   name:'Check-in',               type:'MENU', order:3,  path:'05-checkin.html',      method:null },
+
+  { code:'STAY_GRP',       parentCode:null,            name:'Lưu trú',                type:'MENU', order:3,  path:null,                   method:null },
+  { code:'STAY',           parentCode:'STAY_GRP',      name:'Đoàn lưu trú',           type:'MENU', order:1,  path:'06-stay.html',         method:null },
+  { code:'ROOM_MGMT',      parentCode:'STAY_GRP',      name:'Quản lý phòng',          type:'MENU', order:2,  path:'08-rooms.html',        method:null },
+
+  { code:'PAYMENT_GRP',    parentCode:null,            name:'Thanh toán',             type:'MENU', order:4,  path:null,                   method:null },
+  { code:'CHECKOUT',       parentCode:'PAYMENT_GRP',   name:'Check-out & Thanh toán', type:'MENU', order:1,  path:'07-checkout.html',     method:null },
+  { code:'DEBT',           parentCode:'PAYMENT_GRP',   name:'Công nợ',                type:'MENU', order:2,  path:'09-debts.html',        method:null },
+
+  { code:'REPORT_GRP',     parentCode:null,            name:'Báo cáo',                type:'MENU', order:5,  path:null,                   method:null },
+  { code:'REPORT_STAY',    parentCode:'REPORT_GRP',    name:'Báo cáo lưu trú',        type:'MENU', order:1,  path:'10-reports.html',      method:null },
+
+  { code:'ADMIN_GRP',      parentCode:null,            name:'Quản trị',               type:'MENU', order:6,  path:null,                   method:null },
+  { code:'ADMIN_FEATURES', parentCode:'ADMIN_GRP',     name:'Chức năng & Quyền',      type:'MENU', order:1,  path:'11-features.html',     method:null },
+  { code:'ADMIN_ROLES',    parentCode:'ADMIN_GRP',     name:'Vai trò & Phân quyền',   type:'MENU', order:2,  path:'12-roles.html',        method:null },
+
+  // ── API features ───────────────────────────────────────
+  { code:'API_BOOKING_CREATE',   parentCode:'BOOKING_GRP',  name:'Tạo booking mới',             type:'API', order:1, path:'/api/bookings',                method:'POST'   },
+  { code:'API_BOOKING_LIST',     parentCode:'BOOKING_GRP',  name:'Xem danh sách booking',        type:'API', order:2, path:'/api/bookings',                method:'GET'    },
+  { code:'API_BOOKING_DETAIL',   parentCode:'BOOKING_GRP',  name:'Xem chi tiết booking',         type:'API', order:3, path:'/api/bookings/{id}',           method:'GET'    },
+  { code:'API_BOOKING_CANCEL',   parentCode:'BOOKING_GRP',  name:'Hủy booking',                  type:'API', order:4, path:'/api/bookings/{id}/cancel',    method:'PUT'    },
+  { code:'API_CHECKIN',          parentCode:'BOOKING_GRP',  name:'Thực hiện check-in',           type:'API', order:5, path:'/api/checkin',                 method:'POST'   },
+
+  { code:'API_STAY_ADD_GUEST',   parentCode:'STAY_GRP',     name:'Thêm khách vào đoàn',          type:'API', order:1, path:'/api/stay/{id}/guests',        method:'POST'   },
+  { code:'API_STAY_TRANSFER',    parentCode:'STAY_GRP',     name:'Chuyển phòng',                 type:'API', order:2, path:'/api/stay/{id}/transfer',      method:'PUT'    },
+  { code:'API_STAY_SERVICE',     parentCode:'STAY_GRP',     name:'Thêm dịch vụ trong kỳ',        type:'API', order:3, path:'/api/stay/{id}/services',      method:'POST'   },
+  { code:'API_ROOM_STATUS',      parentCode:'STAY_GRP',     name:'Cập nhật trạng thái phòng',    type:'API', order:4, path:'/api/rooms/{id}/status',       method:'PUT'    },
+
+  { code:'API_CHECKOUT',         parentCode:'PAYMENT_GRP',  name:'Thực hiện check-out',          type:'API', order:1, path:'/api/checkout',                method:'POST'   },
+  { code:'API_PAYMENT',          parentCode:'PAYMENT_GRP',  name:'Xử lý thanh toán',             type:'API', order:2, path:'/api/payments',                method:'POST'   },
+  { code:'API_DEBT_COLLECT',     parentCode:'PAYMENT_GRP',  name:'Thu nợ',                       type:'API', order:3, path:'/api/debts/{id}/collect',      method:'PUT'    },
+
+  { code:'API_REPORT_STAY',      parentCode:'REPORT_GRP',   name:'Xem báo cáo lưu trú',          type:'API', order:1, path:'/api/reports/stay',            method:'GET'    },
+  { code:'API_REPORT_EXPORT',    parentCode:'REPORT_GRP',   name:'Xuất báo cáo lưu trú',         type:'API', order:2, path:'/api/reports/stay/export',     method:'POST'   },
+
+  { code:'API_ADMIN_USERS',      parentCode:'ADMIN_GRP',    name:'Quản lý người dùng',           type:'API', order:1, path:'/api/admin/users',             method:'GET'    },
+  { code:'API_ADMIN_FEATURES',   parentCode:'ADMIN_GRP',    name:'CRUD chức năng',               type:'API', order:2, path:'/api/admin/features',          method:'GET'    },
+  { code:'API_ADMIN_ROLES',      parentCode:'ADMIN_GRP',    name:'CRUD vai trò',                 type:'API', order:3, path:'/api/admin/roles',             method:'GET'    },
+];
+
+// ── State ──────────────────────────────────────────────────
+let expandedNodes = new Set(FEATURES.filter(f => !f.parentCode && f.type === 'MENU').map(f => f.code));
+let currentTab = 'menu';
+let editingCode = null;
+let deletingCode = null;
+
+// ── Stats ──────────────────────────────────────────────────
+function renderStats() {
+  const menus = FEATURES.filter(f => f.type === 'MENU');
+  const apis  = FEATURES.filter(f => f.type === 'API');
+  const groups = FEATURES.filter(f => !f.parentCode && f.type === 'MENU');
+  document.getElementById('stat-menu').textContent  = menus.length;
+  document.getElementById('stat-api').textContent   = apis.length;
+  document.getElementById('stat-groups').textContent = groups.length;
+  document.getElementById('stat-total').textContent  = FEATURES.length;
+  document.getElementById('tab-menu-count').textContent = menus.length;
+  document.getElementById('tab-api-count').textContent  = apis.length;
+}
+
+// ── Tree rendering ─────────────────────────────────────────
+function buildMenuTree(parentCode, level, q) {
+  return FEATURES
+    .filter(f => f.parentCode === parentCode && f.type === 'MENU')
+    .sort((a, b) => a.order - b.order)
+    .map(f => {
+      const children = FEATURES.filter(c => c.parentCode === f.code && c.type === 'MENU');
+      const isExpanded = expandedNodes.has(f.code);
+      const matchQ = !q || f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || (f.path||'').toLowerCase().includes(q);
+      const childHtml = buildMenuTree(f.code, level + 1, q);
+      if (!matchQ && !childHtml) return '';
+
+      const indent = 12 + level * 24;
+      const isGroup = !f.path && children.length > 0;
+
+      return `
+        <div class="tree-item" id="titem-${f.code}">
+          <div class="tree-row" style="padding-left:${indent}px;">
+            ${children.length > 0
+              ? `<button class="expand-btn" onclick="toggleNode('${f.code}')">
+                   <i class="fa-solid fa-chevron-right ${isExpanded ? 'open' : ''}" id="exp-${f.code}"></i>
+                 </button>`
+              : `<div class="invisible-btn"></div>`
+            }
+            <i class="fa-solid ${isGroup ? 'fa-folder' : 'fa-file-lines'}"
+               style="color:${isGroup ? '#c9a84c' : '#94a3b8'};font-size:13px;width:14px;flex-shrink:0;"></i>
+            <span class="feature-name">${f.name}</span>
+            <span class="code-tag" style="width:160px;">${f.code}</span>
+            <span class="order-badge">${f.order}</span>
+            <span class="${f.path ? 'path-tag' : ''}" style="width:200px;font-size:11px;color:#94a3b8;">
+              ${f.path || '<span style="color:#e2e8f0;">—</span>'}
+            </span>
+            <div style="display:flex;gap:5px;padding-right:16px;flex-shrink:0;">
+              <button class="action-btn" onclick="openAddModal('${f.code}')" title="Thêm mục con">
+                <i class="fa-solid fa-plus" style="font-size:10px;"></i> Con
+              </button>
+              <button class="action-btn" onclick="openEditModal('${f.code}')">
+                <i class="fa-solid fa-pen" style="font-size:10px;"></i>
+              </button>
+              <button class="action-btn danger" onclick="openDeleteModal('${f.code}')">
+                <i class="fa-solid fa-trash" style="font-size:10px;"></i>
+              </button>
+            </div>
+          </div>
+          <div id="children-${f.code}" style="display:${isExpanded ? 'block' : 'none'};">
+            ${childHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+}
+
+function renderMenuTree() {
+  const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  document.getElementById('menuTree').innerHTML = buildMenuTree(null, 0, q) || `
+    <div style="padding:40px;text-align:center;color:#94a3b8;">
+      <i class="fa-solid fa-magnifying-glass" style="font-size:28px;opacity:.3;display:block;margin-bottom:10px;"></i>
+      Không tìm thấy chức năng nào
+    </div>`;
+}
+
+// ── API table ──────────────────────────────────────────────
+const METHOD_CLASS = { GET:'m-get', POST:'m-post', PUT:'m-put', DELETE:'m-delete', PATCH:'m-patch' };
+
+function renderApiTable() {
+  const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  const apis = FEATURES.filter(f => f.type === 'API').filter(f =>
+    !q || f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || (f.path||'').toLowerCase().includes(q)
+  ).sort((a, b) => {
+    const pg = (a.parentCode||'').localeCompare(b.parentCode||'');
+    return pg !== 0 ? pg : a.order - b.order;
+  });
+
+  const tbody = document.getElementById('apiTable');
+  const empty = document.getElementById('apiEmpty');
+  if (!apis.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  let lastParent = null;
+  tbody.innerHTML = apis.map((f, i) => {
+    const parent = FEATURES.find(x => x.code === f.parentCode);
+    const groupRow = f.parentCode !== lastParent
+      ? (() => { lastParent = f.parentCode; return `
+        <tr>
+          <td colspan="7" style="background:#f8fafc;padding:6px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #f1f5f9;">
+            <i class="fa-solid fa-folder" style="color:#c9a84c;margin-right:6px;"></i>${parent?.name || 'Chưa phân nhóm'}
+          </td>
+        </tr>`; })()
+      : '';
+    lastParent = f.parentCode;
+    return `${groupRow}
+      <tr>
+        <td style="width:36px;text-align:center;">${i + 1}</td>
+        <td><span class="code-tag">${f.code}</span></td>
+        <td style="font-size:13px;font-weight:500;">${f.name}</td>
+        <td><span class="type-badge type-menu" style="font-size:10px;">${parent?.name || '—'}</span></td>
+        <td style="font-family:monospace;font-size:12px;color:#6366f1;">${f.path || '—'}</td>
+        <td><span class="method-badge ${METHOD_CLASS[f.method]||''}">${f.method||'—'}</span></td>
+        <td style="text-align:right;">
+          <div style="display:flex;gap:5px;justify-content:flex-end;">
+            <button class="action-btn" onclick="openEditModal('${f.code}')"><i class="fa-solid fa-pen" style="font-size:10px;"></i></button>
+            <button class="action-btn danger" onclick="openDeleteModal('${f.code}')"><i class="fa-solid fa-trash" style="font-size:10px;"></i></button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+// ── Tab switch ─────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('panel-menu').style.display = tab === 'menu' ? 'block' : 'none';
+  document.getElementById('panel-api').style.display  = tab === 'api'  ? 'block' : 'none';
+  document.getElementById('tab-menu').classList.toggle('active', tab === 'menu');
+  document.getElementById('tab-api').classList.toggle('active', tab === 'api');
+  renderCurrent();
+}
+
+function renderCurrent() {
+  if (currentTab === 'menu') renderMenuTree();
+  else renderApiTable();
+}
+
+// ── Expand / collapse ──────────────────────────────────────
+function toggleNode(code) {
+  if (expandedNodes.has(code)) expandedNodes.delete(code);
+  else expandedNodes.add(code);
+  const icon = document.getElementById('exp-' + code);
+  const children = document.getElementById('children-' + code);
+  if (icon) icon.classList.toggle('open', expandedNodes.has(code));
+  if (children) children.style.display = expandedNodes.has(code) ? 'block' : 'none';
+}
+
+function expandAll() {
+  FEATURES.filter(f => f.type === 'MENU').forEach(f => expandedNodes.add(f.code));
+  renderMenuTree();
+}
+
+// ── Populate parent select ─────────────────────────────────
+function populateParentSelect(excludeCode) {
+  const sel = document.getElementById('f-parent');
+  sel.innerHTML = '<option value="">— Không có (gốc) —</option>';
+  FEATURES
+    .filter(f => f.type === 'MENU' && f.code !== excludeCode)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.code;
+      opt.textContent = `${f.code} — ${f.name}`;
+      sel.appendChild(opt);
+    });
+}
+
+// ── Modal logic ────────────────────────────────────────────
+function onTypeChange() {
+  const type = document.querySelector('[name="f-type"]:checked')?.value;
+  const isApi = type === 'API';
+  document.getElementById('method-group').style.display = isApi ? 'block' : 'none';
+  document.getElementById('path-required').style.display = isApi ? 'inline' : 'none';
+  document.getElementById('path-hint').textContent = isApi
+    ? 'Bắt buộc — VD: /api/bookings hoặc /api/bookings/{id}'
+    : 'Tùy chọn — để trống nếu là nhóm menu';
+}
+
+function openAddModal(parentCode) {
+  editingCode = null;
+  document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-plus-circle" style="color:var(--gold);"></i> Thêm chức năng';
+  document.getElementById('f-code').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-order').value = '';
+  document.getElementById('f-path').value = '';
+  document.querySelector('[name="f-type"][value="MENU"]').checked = true;
+  document.querySelector('[name="f-method"][value="GET"]').checked = true;
+  document.getElementById('f-code').disabled = false;
+  clearErrors();
+  populateParentSelect(null);
+  document.getElementById('f-parent').value = parentCode || '';
+  onTypeChange();
+  document.getElementById('featureModal').style.display = 'flex';
+}
+
+function openEditModal(code) {
+  const f = FEATURES.find(x => x.code === code);
+  if (!f) return;
+  editingCode = code;
+  document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen" style="color:var(--gold);"></i> Sửa chức năng';
+  document.getElementById('f-code').value = f.code;
+  document.getElementById('f-code').disabled = true;
+  document.getElementById('f-name').value = f.name;
+  document.getElementById('f-order').value = f.order;
+  document.getElementById('f-path').value = f.path || '';
+  document.querySelector(`[name="f-type"][value="${f.type}"]`).checked = true;
+  if (f.method) document.querySelector(`[name="f-method"][value="${f.method}"]`)?.checked && (document.querySelector(`[name="f-method"][value="${f.method}"]`).checked = true);
+  clearErrors();
+  populateParentSelect(code);
+  document.getElementById('f-parent').value = f.parentCode || '';
+  onTypeChange();
+  document.getElementById('featureModal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('featureModal').style.display = 'none';
+  editingCode = null;
+}
+
+function clearErrors() {
+  ['code','name','order','path','method'].forEach(f => {
+    document.getElementById('err-' + f).style.display = 'none';
+  });
+}
+
+function showError(field, msg) {
+  const el = document.getElementById('err-' + field);
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function saveFeature() {
+  clearErrors();
+  const code     = document.getElementById('f-code').value.trim();
+  const name     = document.getElementById('f-name').value.trim();
+  const order    = parseInt(document.getElementById('f-order').value);
+  const type     = document.querySelector('[name="f-type"]:checked')?.value;
+  const parent   = document.getElementById('f-parent').value || null;
+  const path     = document.getElementById('f-path').value.trim() || null;
+  const method   = type === 'API' ? document.querySelector('[name="f-method"]:checked')?.value : null;
+
+  let valid = true;
+  if (!editingCode && !code) { showError('code', 'Mã chức năng không được để trống'); valid = false; }
+  if (!editingCode && FEATURES.find(f => f.code === code)) { showError('code', 'Mã đã tồn tại'); valid = false; }
+  if (!name) { showError('name', 'Tên chức năng không được để trống'); valid = false; }
+  if (!order || order < 1) { showError('order', 'STT phải là số nguyên dương'); valid = false; }
+  if (type === 'API' && !path) { showError('path', 'Đường dẫn bắt buộc với loại API'); valid = false; }
+  if (!valid) return;
+
+  if (editingCode) {
+    const f = FEATURES.find(x => x.code === editingCode);
+    Object.assign(f, { name, order, type, parentCode: parent, path, method });
+    showToast('Đã cập nhật chức năng ' + editingCode, 'check-circle', '#22c55e');
+  } else {
+    FEATURES.push({ code, parentCode: parent, name, type, order, path, method });
+    expandedNodes.add(parent || '__root__');
+    showToast('Đã thêm chức năng ' + code, 'check-circle', '#22c55e');
+  }
+
+  closeModal();
+  renderStats();
+  renderCurrent();
+}
+
+// ── Delete ─────────────────────────────────────────────────
+function openDeleteModal(code) {
+  deletingCode = code;
+  const f = FEATURES.find(x => x.code === code);
+  const hasChildren = FEATURES.some(x => x.parentCode === code);
+  document.getElementById('deleteMsg').textContent =
+    `Bạn có chắc muốn xóa chức năng "${f.name}" (${code})?`;
+  document.getElementById('deleteWarn').style.display = hasChildren ? 'block' : 'none';
+  document.getElementById('deleteModal').style.display = 'flex';
+}
+
+function closeDeleteModal() {
+  document.getElementById('deleteModal').style.display = 'none';
+  deletingCode = null;
+}
+
+function deleteRecursive(code) {
+  FEATURES = FEATURES.filter(f => f.code !== code);
+  FEATURES.filter(f => f.parentCode === code).forEach(c => deleteRecursive(c.code));
+}
+
+function confirmDelete() {
+  if (!deletingCode) return;
+  const f = FEATURES.find(x => x.code === deletingCode);
+  deleteRecursive(deletingCode);
+  closeDeleteModal();
+  renderStats();
+  renderCurrent();
+  showToast(`Đã xóa "${f?.name}"`, 'check-circle', '#22c55e');
+}
+
+// ── Toast ──────────────────────────────────────────────────
+function showToast(msg, icon = 'check-circle', color = '#22c55e') {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastIcon').className = `fa-solid fa-${icon}`;
+  document.getElementById('toastIcon').style.color = color;
+  el.style.display = 'flex'; el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 3000);
+}
+
+// ── Close on backdrop ──────────────────────────────────────
+document.getElementById('featureModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById('deleteModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeDeleteModal(); });
+
+// ── Init ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  renderStats();
+  renderMenuTree();
+});
+</script>
+</body>
+</html>

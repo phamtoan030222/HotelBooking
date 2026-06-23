@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý loại phòng — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    body { background:#f1f5f9; }
+    .type-card {
+      background:#fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      overflow: hidden;
+      transition: box-shadow .2s, transform .15s;
+    }
+    .type-card:hover {
+      box-shadow: 0 8px 28px rgba(0,0,0,.08);
+      transform: translateY(-2px);
+    }
+    .amenity-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #f1f5f9; border: 1px solid #e2e8f0;
+      border-radius: 20px; padding: 3px 10px;
+      font-size: 11px; color: #475569;
+    }
+    .amenity-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(201,168,76,.12); border: 1px solid rgba(201,168,76,.35);
+      border-radius: 20px; padding: 3px 10px; font-size: 12px; color: #92670a;
+      cursor: pointer; transition: all .15s;
+    }
+    .amenity-tag:hover { background: rgba(201,168,76,.2); }
+    .amenity-tag .remove { color: #b45309; font-size: 10px; }
+    .form-input {
+      width: 100%; border: 1px solid #d1d5db; border-radius: 8px;
+      padding: 9px 12px; font-size: 13px; color: #1f2937;
+      transition: border-color .15s, box-shadow .15s; outline: none;
+    }
+    .form-input:focus { border-color: #c9a84c; box-shadow: 0 0 0 3px rgba(201,168,76,.15); }
+    .form-label { display:block; font-size:13px; font-weight:500; color:#374151; margin-bottom:5px; }
+    .form-hint { font-size:11px; color:#9ca3af; margin-top:3px; }
+    .modal-overlay {
+      position:fixed; inset:0; background:rgba(15,23,42,.45);
+      display:flex; align-items:center; justify-content:center;
+      z-index:100; padding:16px;
+    }
+    .modal-box {
+      background:#fff; border-radius:16px; width:100%; max-width:640px;
+      max-height:90vh; overflow-y:auto;
+      box-shadow: 0 24px 60px rgba(0,0,0,.2);
+    }
+    .color-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      display: inline-block; flex-shrink: 0;
+    }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    }
+  </style>
+</head>
+<body class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="w-56 flex-shrink-0 flex flex-col min-h-screen"
+         style="background:#1e3a5f;"></aside>
+
+  <!-- Main -->
+  <main class="flex-1 flex flex-col min-h-screen overflow-auto">
+
+    <!-- Top bar -->
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div>
+        <h1 class="text-lg font-bold text-gray-800">Quản lý loại phòng</h1>
+        <p class="text-xs text-gray-400 mt-0.5">Định nghĩa các hạng phòng, tiện nghi và giá cơ bản</p>
+      </div>
+      <button onclick="openModal()"
+        class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white"
+        style="background:#1e3a5f;">
+        <i class="fa-solid fa-plus"></i>Thêm loại phòng
+      </button>
+    </header>
+
+    <div class="p-6">
+
+      <!-- Summary stats -->
+      <div class="grid grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl p-4 border border-gray-200">
+          <div class="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">Tổng loại phòng</div>
+          <div class="text-2xl font-bold text-gray-800" id="stat-total">0</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-gray-200">
+          <div class="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">Tổng số phòng</div>
+          <div class="text-2xl font-bold text-gray-800" id="stat-rooms">0</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-gray-200">
+          <div class="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">Giá thấp nhất</div>
+          <div class="text-2xl font-bold" style="color:#16a34a;" id="stat-min-price">0</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-gray-200">
+          <div class="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">Giá cao nhất</div>
+          <div class="text-2xl font-bold" style="color:#1e3a5f;" id="stat-max-price">0</div>
+        </div>
+      </div>
+
+      <!-- Cards grid -->
+      <div class="grid grid-cols-3 gap-5" id="cards-grid"></div>
+    </div>
+  </main>
+
+  <!-- ── Add/Edit Modal ──────────────────────────────────────── -->
+  <div id="modal" class="modal-overlay" style="display:none;" onclick="closeOnBackdrop(event)">
+    <div class="modal-box">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-bold text-gray-800" id="modal-title">Thêm loại phòng</h2>
+        <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="px-6 py-5 space-y-5">
+
+        <div class="grid grid-cols-2 gap-x-4 gap-y-4">
+          <div>
+            <label class="form-label">Mã loại phòng <span class="text-red-500">*</span></label>
+            <input class="form-input font-mono uppercase" id="m-code" placeholder="VD: DELUXE" maxlength="20" />
+            <p class="form-hint">Viết liền, không dấu, không khoảng trắng</p>
+          </div>
+          <div>
+            <label class="form-label">Tên loại phòng <span class="text-red-500">*</span></label>
+            <input class="form-input" id="m-name" placeholder="VD: Phòng Deluxe" />
+          </div>
+        </div>
+
+        <div>
+          <label class="form-label">Mô tả</label>
+          <textarea class="form-input" id="m-desc" rows="2" style="resize:vertical;"
+            placeholder="Mô tả ngắn về hạng phòng..."></textarea>
+        </div>
+
+        <div class="grid grid-cols-3 gap-x-4">
+          <div>
+            <label class="form-label">Diện tích (m²)</label>
+            <input class="form-input" id="m-area" type="number" min="1" placeholder="25" />
+          </div>
+          <div>
+            <label class="form-label">Sức chứa người lớn</label>
+            <input class="form-input" id="m-adults" type="number" min="1" max="10" value="2" />
+          </div>
+          <div>
+            <label class="form-label">Sức chứa trẻ em</label>
+            <input class="form-input" id="m-children" type="number" min="0" max="6" value="1" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-x-4">
+          <div>
+            <label class="form-label">Số phòng hiện có</label>
+            <input class="form-input" id="m-count" type="number" min="0" value="5" />
+          </div>
+          <div>
+            <label class="form-label">Loại giường</label>
+            <select class="form-input" id="m-bed">
+              <option value="King">King (1 giường)</option>
+              <option value="Queen">Queen (1 giường)</option>
+              <option value="Twin">Twin (2 giường đơn)</option>
+              <option value="Double">Double (1 giường đôi)</option>
+              <option value="Triple">Triple (3 giường)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Hướng phòng</label>
+            <select class="form-input" id="m-view">
+              <option value="Hướng thành phố">Hướng thành phố</option>
+              <option value="Hướng biển">Hướng biển</option>
+              <option value="Hướng vườn">Hướng vườn</option>
+              <option value="Hướng hồ bơi">Hướng hồ bơi</option>
+              <option value="Nội khu">Nội khu</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-x-4">
+          <div>
+            <label class="form-label">Giá cơ bản / đêm (VND) <span class="text-red-500">*</span></label>
+            <input class="form-input" id="m-price" type="number" min="0" placeholder="1000000" />
+            <p class="form-hint">Giá ngày thường, chưa bao gồm thuế</p>
+          </div>
+          <div>
+            <label class="form-label">Giá cuối tuần / đêm (VND)</label>
+            <input class="form-input" id="m-price-weekend" type="number" min="0" placeholder="1200000" />
+            <p class="form-hint">Thứ 6, 7 — để trống nếu giá như nhau</p>
+          </div>
+        </div>
+
+        <!-- Tiện nghi -->
+        <div>
+          <label class="form-label">Tiện nghi</label>
+          <div class="flex flex-wrap gap-2 mb-2 min-h-[32px]" id="m-amenities-list"></div>
+          <div class="flex gap-2">
+            <select class="form-input" id="m-amenity-select" style="max-width:240px;">
+              <option value="">-- Chọn tiện nghi --</option>
+              <option>Wi-Fi miễn phí</option>
+              <option>Điều hòa</option>
+              <option>TV màn hình phẳng</option>
+              <option>Minibar</option>
+              <option>Két an toàn</option>
+              <option>Ban công riêng</option>
+              <option>Bồn tắm</option>
+              <option>Vòi sen</option>
+              <option>Máy pha cà phê</option>
+              <option>Tủ lạnh</option>
+              <option>Bàn làm việc</option>
+              <option>Dịch vụ phòng 24/7</option>
+              <option>Bữa sáng miễn phí</option>
+            </select>
+            <button type="button" onclick="addAmenity()"
+              class="px-3 py-2 rounded-lg text-sm font-medium text-white"
+              style="background:#1e3a5f;white-space:nowrap;">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Màu đại diện -->
+        <div>
+          <label class="form-label">Màu đại diện (sơ đồ phòng)</label>
+          <div class="flex gap-2 flex-wrap" id="m-color-row">
+            <div class="color-opt" data-color="#1e3a5f" onclick="selectTypeColor('#1e3a5f',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#1e3a5f;cursor:pointer;border:2px solid transparent;"></div>
+            <div class="color-opt" data-color="#2563eb" onclick="selectTypeColor('#2563eb',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#2563eb;cursor:pointer;border:2px solid transparent;"></div>
+            <div class="color-opt" data-color="#7c3aed" onclick="selectTypeColor('#7c3aed',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#7c3aed;cursor:pointer;border:2px solid transparent;"></div>
+            <div class="color-opt" data-color="#0f766e" onclick="selectTypeColor('#0f766e',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#0f766e;cursor:pointer;border:2px solid transparent;"></div>
+            <div class="color-opt active" data-color="#c9a84c" onclick="selectTypeColor('#c9a84c',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#c9a84c;cursor:pointer;border:2px solid #374151;"></div>
+            <div class="color-opt" data-color="#dc2626" onclick="selectTypeColor('#dc2626',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#dc2626;cursor:pointer;border:2px solid transparent;"></div>
+            <div class="color-opt" data-color="#16a34a" onclick="selectTypeColor('#16a34a',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#16a34a;cursor:pointer;border:2px solid transparent;"></div>
+            <div class="color-opt" data-color="#ea580c" onclick="selectTypeColor('#ea580c',this)"
+              style="width:28px;height:28px;border-radius:7px;background:#ea580c;cursor:pointer;border:2px solid transparent;"></div>
+          </div>
+          <input type="hidden" id="m-color" value="#c9a84c" />
+        </div>
+
+        <p id="modal-error" class="text-sm text-red-600 hidden">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+          <span id="modal-error-text">Vui lòng điền đầy đủ thông tin bắt buộc.</span>
+        </p>
+      </div>
+
+      <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Hủy</button>
+        <button onclick="saveRoomType()" class="px-5 py-2 rounded-lg text-sm font-semibold text-white" style="background:#1e3a5f;">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Lưu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Delete Confirm Modal ─────────────────────────────────── -->
+  <div id="del-modal" class="modal-overlay" style="display:none;" onclick="closeOnBackdrop2(event)">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="px-6 py-5 text-center">
+        <div class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4"
+             style="background:#fef2f2;">
+          <i class="fa-solid fa-trash text-red-500 text-xl"></i>
+        </div>
+        <h3 class="text-base font-bold text-gray-800 mb-1">Xóa loại phòng?</h3>
+        <p class="text-sm text-gray-500 mb-1">Bạn sắp xóa loại phòng <strong id="del-name"></strong>.</p>
+        <p class="text-xs text-red-500">Hành động này không thể hoàn tác. Các phòng thuộc loại này cần được gán lại loại phòng.</p>
+      </div>
+      <div class="px-6 pb-5 flex justify-center gap-3">
+        <button onclick="document.getElementById('del-modal').style.display='none'"
+          class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Hủy</button>
+        <button onclick="confirmDelete()" class="px-5 py-2 rounded-lg text-sm font-semibold text-white bg-red-600 hover:bg-red-700">
+          <i class="fa-solid fa-trash mr-1.5"></i>Xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared/nav.js"></script>
+  <script>
+    window.ACTIVE_PAGE = 'room-types';
+
+    // ── Mock data ──────────────────────────────────────────────
+    let ROOM_TYPES = [
+      {
+        id: 1, code: 'STANDARD', name: 'Phòng Standard', color: '#2563eb',
+        desc: 'Phòng tiêu chuẩn đầy đủ tiện nghi cơ bản, phù hợp cho cặp đôi hoặc khách công tác ngắn ngày.',
+        area: 22, adults: 2, children: 1, count: 10, bed: 'Queen', view: 'Nội khu',
+        price: 800000, priceWeekend: 950000,
+        amenities: ['Wi-Fi miễn phí','Điều hòa','TV màn hình phẳng','Vòi sen'],
+      },
+      {
+        id: 2, code: 'SUPERIOR', name: 'Phòng Superior', color: '#0f766e',
+        desc: 'Phòng cao cấp hơn Standard với không gian rộng hơn và tầm nhìn thành phố.',
+        area: 28, adults: 2, children: 1, count: 8, bed: 'King', view: 'Hướng thành phố',
+        price: 1100000, priceWeekend: 1300000,
+        amenities: ['Wi-Fi miễn phí','Điều hòa','TV màn hình phẳng','Minibar','Két an toàn','Bàn làm việc'],
+      },
+      {
+        id: 3, code: 'DELUXE', name: 'Phòng Deluxe', color: '#c9a84c',
+        desc: 'Phòng sang trọng diện tích lớn với ban công riêng và nội thất cao cấp.',
+        area: 35, adults: 2, children: 2, count: 6, bed: 'King', view: 'Hướng thành phố',
+        price: 1500000, priceWeekend: 1800000,
+        amenities: ['Wi-Fi miễn phí','Điều hòa','TV màn hình phẳng','Minibar','Két an toàn','Ban công riêng','Bồn tắm','Máy pha cà phê'],
+      },
+      {
+        id: 4, code: 'SUITE', name: 'Phòng Suite', color: '#7c3aed',
+        desc: 'Phòng hạng nhất với phòng khách và phòng ngủ tách biệt, dành cho khách VIP.',
+        area: 55, adults: 3, children: 2, count: 3, bed: 'King', view: 'Hướng biển',
+        price: 2800000, priceWeekend: 3200000,
+        amenities: ['Wi-Fi miễn phí','Điều hòa','TV màn hình phẳng','Minibar','Két an toàn','Ban công riêng','Bồn tắm','Máy pha cà phê','Tủ lạnh','Dịch vụ phòng 24/7','Bữa sáng miễn phí'],
+      },
+      {
+        id: 5, code: 'FAMILY', name: 'Phòng Family', color: '#16a34a',
+        desc: 'Phòng gia đình rộng rãi với 2 phòng ngủ, phù hợp nhóm 4-5 người.',
+        area: 45, adults: 4, children: 3, count: 3, bed: 'Twin', view: 'Hướng thành phố',
+        price: 2200000, priceWeekend: 2600000,
+        amenities: ['Wi-Fi miễn phí','Điều hòa','TV màn hình phẳng','Tủ lạnh','Bữa sáng miễn phí'],
+      },
+    ];
+    let nextId = 6;
+    let editingId = null;
+    let deletingId = null;
+    let currentAmenities = [];
+    let currentColor = '#c9a84c';
+
+    const fmt = n => n >= 1000000
+      ? (n/1000000).toFixed(n%1000000===0?0:1) + 'M'
+      : n.toLocaleString('vi-VN');
+
+    // ── Render cards ────────────────────────────────────────────
+    function renderCards() {
+      const grid = document.getElementById('cards-grid');
+      grid.innerHTML = ROOM_TYPES.map(rt => `
+        <div class="type-card">
+          <!-- Header band -->
+          <div style="height:6px;background:${rt.color};"></div>
+          <div class="p-5">
+            <!-- Title row -->
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <div class="flex items-center gap-2 mb-0.5">
+                  <span class="text-xs font-mono font-bold px-2 py-0.5 rounded"
+                        style="background:${rt.color}22;color:${rt.color};">${rt.code}</span>
+                </div>
+                <div class="font-bold text-gray-800 text-sm mt-1">${rt.name}</div>
+              </div>
+              <div class="flex gap-1">
+                <button onclick="openModal(${rt.id})" title="Sửa"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                  <i class="fa-solid fa-pen-to-square text-xs"></i>
+                </button>
+                <button onclick="openDelete(${rt.id})" title="Xóa"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Description -->
+            <p class="text-xs text-gray-500 mb-4 leading-relaxed" style="min-height:32px;">${rt.desc}</p>
+
+            <!-- Stats row -->
+            <div class="flex flex-wrap gap-2 mb-4">
+              <span class="amenity-badge"><i class="fa-solid fa-ruler-combined" style="color:#94a3b8;font-size:10px;"></i>${rt.area} m²</span>
+              <span class="amenity-badge"><i class="fa-solid fa-users" style="color:#94a3b8;font-size:10px;"></i>${rt.adults} người lớn${rt.children ? ' + ' + rt.children + ' trẻ em' : ''}</span>
+              <span class="amenity-badge"><i class="fa-solid fa-bed" style="color:#94a3b8;font-size:10px;"></i>${rt.bed}</span>
+              <span class="amenity-badge"><i class="fa-solid fa-door-open" style="color:#94a3b8;font-size:10px;"></i>${rt.count} phòng</span>
+            </div>
+
+            <!-- Amenities (max 4) -->
+            <div class="flex flex-wrap gap-1.5 mb-4">
+              ${rt.amenities.slice(0,4).map(a => `<span class="amenity-badge"><i class="fa-solid fa-check" style="color:#16a34a;font-size:9px;"></i>${a}</span>`).join('')}
+              ${rt.amenities.length > 4 ? `<span class="amenity-badge" style="background:#f8fafc;">+${rt.amenities.length-4} khác</span>` : ''}
+            </div>
+
+            <!-- Price row -->
+            <div class="border-t border-gray-100 pt-3 flex items-end justify-between">
+              <div>
+                <div class="text-xs text-gray-400">Giá cơ bản / đêm</div>
+                <div class="text-lg font-bold" style="color:${rt.color};">${rt.price.toLocaleString('vi-VN')} <span class="text-xs font-normal text-gray-400">đ</span></div>
+              </div>
+              ${rt.priceWeekend ? `
+              <div class="text-right">
+                <div class="text-xs text-gray-400">Cuối tuần</div>
+                <div class="text-sm font-semibold text-gray-700">${rt.priceWeekend.toLocaleString('vi-VN')} đ</div>
+              </div>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Update stats
+      const total = ROOM_TYPES.length;
+      const rooms = ROOM_TYPES.reduce((s,r) => s+r.count, 0);
+      const prices = ROOM_TYPES.map(r => r.price);
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-rooms').textContent = rooms;
+      document.getElementById('stat-min-price').textContent = total ? fmt(Math.min(...prices)) + ' đ' : '—';
+      document.getElementById('stat-max-price').textContent = total ? fmt(Math.max(...prices)) + ' đ' : '—';
+    }
+
+    // ── Modal helpers ───────────────────────────────────────────
+    function openModal(id) {
+      editingId = id || null;
+      currentAmenities = [];
+      currentColor = '#c9a84c';
+
+      document.getElementById('modal-title').textContent = id ? 'Chỉnh sửa loại phòng' : 'Thêm loại phòng mới';
+      document.getElementById('modal-error').classList.add('hidden');
+      document.getElementById('m-amenities-list').innerHTML = '';
+
+      if (id) {
+        const rt = ROOM_TYPES.find(r => r.id === id);
+        document.getElementById('m-code').value = rt.code;
+        document.getElementById('m-name').value = rt.name;
+        document.getElementById('m-desc').value = rt.desc;
+        document.getElementById('m-area').value = rt.area;
+        document.getElementById('m-adults').value = rt.adults;
+        document.getElementById('m-children').value = rt.children;
+        document.getElementById('m-count').value = rt.count;
+        document.getElementById('m-bed').value = rt.bed;
+        document.getElementById('m-view').value = rt.view;
+        document.getElementById('m-price').value = rt.price;
+        document.getElementById('m-price-weekend').value = rt.priceWeekend || '';
+        currentAmenities = [...rt.amenities];
+        currentColor = rt.color;
+      } else {
+        ['m-code','m-name','m-desc','m-area','m-price','m-price-weekend'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('m-adults').value = 2;
+        document.getElementById('m-children').value = 1;
+        document.getElementById('m-count').value = 5;
+      }
+
+      renderAmenitiesList();
+      renderColorPicker();
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    function closeOnBackdrop(e) { if (e.target.id === 'modal') closeModal(); }
+
+    function renderAmenitiesList() {
+      document.getElementById('m-amenities-list').innerHTML = currentAmenities.map((a,i) => `
+        <span class="amenity-tag">
+          <i class="fa-solid fa-check" style="font-size:9px;color:#16a34a;"></i>${a}
+          <span class="remove" onclick="removeAmenity(${i})" style="cursor:pointer;margin-left:2px;">✕</span>
+        </span>
+      `).join('');
+    }
+
+    function addAmenity() {
+      const sel = document.getElementById('m-amenity-select');
+      const val = sel.value;
+      if (!val || currentAmenities.includes(val)) return;
+      currentAmenities.push(val);
+      sel.value = '';
+      renderAmenitiesList();
+    }
+    function removeAmenity(i) { currentAmenities.splice(i,1); renderAmenitiesList(); }
+
+    function renderColorPicker() {
+      document.querySelectorAll('.color-opt').forEach(el => {
+        el.style.borderColor = el.dataset.color === currentColor ? '#374151' : 'transparent';
+      });
+      document.getElementById('m-color').value = currentColor;
+    }
+    function selectTypeColor(color, el) {
+      currentColor = color;
+      renderColorPicker();
+    }
+
+    function saveRoomType() {
+      const code  = document.getElementById('m-code').value.trim().toUpperCase();
+      const name  = document.getElementById('m-name').value.trim();
+      const price = parseInt(document.getElementById('m-price').value) || 0;
+      if (!code || !name || !price) {
+        document.getElementById('modal-error').classList.remove('hidden');
+        document.getElementById('modal-error-text').textContent = 'Vui lòng điền đầy đủ: mã loại, tên và giá cơ bản.';
+        return;
+      }
+      if (!editingId && ROOM_TYPES.some(r => r.code === code)) {
+        document.getElementById('modal-error').classList.remove('hidden');
+        document.getElementById('modal-error-text').textContent = `Mã loại phòng "${code}" đã tồn tại.`;
+        return;
+      }
+      const data = {
+        code, name, color: currentColor,
+        desc: document.getElementById('m-desc').value.trim(),
+        area: parseInt(document.getElementById('m-area').value) || 0,
+        adults: parseInt(document.getElementById('m-adults').value) || 2,
+        children: parseInt(document.getElementById('m-children').value) || 0,
+        count: parseInt(document.getElementById('m-count').value) || 0,
+        bed: document.getElementById('m-bed').value,
+        view: document.getElementById('m-view').value,
+        price,
+        priceWeekend: parseInt(document.getElementById('m-price-weekend').value) || null,
+        amenities: [...currentAmenities],
+      };
+      if (editingId) {
+        const idx = ROOM_TYPES.findIndex(r => r.id === editingId);
+        ROOM_TYPES[idx] = { ...ROOM_TYPES[idx], ...data };
+      } else {
+        ROOM_TYPES.push({ id: nextId++, ...data });
+      }
+      renderCards();
+      closeModal();
+    }
+
+    // ── Delete ──────────────────────────────────────────────────
+    function openDelete(id) {
+      deletingId = id;
+      const rt = ROOM_TYPES.find(r => r.id === id);
+      document.getElementById('del-name').textContent = rt.name;
+      document.getElementById('del-modal').style.display = 'flex';
+    }
+    function confirmDelete() {
+      ROOM_TYPES = ROOM_TYPES.filter(r => r.id !== deletingId);
+      deletingId = null;
+      document.getElementById('del-modal').style.display = 'none';
+      renderCards();
+    }
+    function closeOnBackdrop2(e) { if (e.target.id === 'del-modal') document.getElementById('del-modal').style.display='none'; }
+
+    // ── Init ───────────────────────────────────────────────────
+    renderCards();
+  </script>
+</body>
+</html>
