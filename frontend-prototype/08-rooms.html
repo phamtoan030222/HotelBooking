@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý phòng — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .room-card {
+      border-radius:10px; padding:14px; cursor:pointer; border:1.5px solid transparent;
+      transition:transform .15s, box-shadow .15s, border-color .15s;
+      position:relative; overflow:hidden;
+    }
+    .room-card:hover { transform:translateY(-2px); box-shadow:0 6px 18px rgba(0,0,0,.1); }
+    .room-card.available  { background:#f0fdf4; border-color:#86efac; }
+    .room-card.booked     { background:#eff6ff; border-color:#93c5fd; }
+    .room-card.occupied   { background:#fef2f2; border-color:#fca5a5; }
+    .room-card.cleaning   { background:#fefce8; border-color:#fde047; }
+
+    .status-dot { width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px; }
+    .dot-available { background:#16a34a; }
+    .dot-booked    { background:#3b82f6; }
+    .dot-occupied  { background:#ef4444; }
+    .dot-cleaning  { background:#f59e0b; }
+
+    .filter-chip { padding:5px 14px;border-radius:99px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid #e2e8f0;background:#fff;color:#64748b;transition:all .15s; }
+    .filter-chip.active { background:#1e3a5f;color:#fff;border-color:#1e3a5f; }
+    .filter-chip:hover:not(.active){ background:#f8fafc; }
+
+    .clean-btn { width:100%;padding:7px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;border:none;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;display:flex;align-items:center;justify-content:center;gap:5px;margin-top:10px;transition:filter .15s; }
+    .clean-btn:hover { filter:brightness(1.08); }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar">
+      <div>
+        <div class="page-title" style="font-size:16px;">Quản lý phòng</div>
+        <div class="page-subtitle">Theo dõi trạng thái và cập nhật phòng (US-19)</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button onclick="markAllClean()" class="btn btn-warning btn-sm">
+          <i class="fa-solid fa-broom"></i> Đánh dấu tất cả phòng đã dọn
+        </button>
+        <button onclick="renderGrid()" class="btn btn-ghost btn-sm">
+          <i class="fa-solid fa-rotate-right"></i> Làm mới
+        </button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <!-- Stats -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;">
+        <div class="stat-card" style="border-left:4px solid #16a34a;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div><div class="stat-label">Phòng trống</div><div class="stat-value" id="cnt-available">—</div></div>
+            <div class="stat-icon" style="background:#dcfce7;color:#16a34a;"><i class="fa-solid fa-door-open"></i></div>
+          </div>
+        </div>
+        <div class="stat-card" style="border-left:4px solid #3b82f6;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div><div class="stat-label">Đã đặt</div><div class="stat-value" id="cnt-booked">—</div></div>
+            <div class="stat-icon" style="background:#dbeafe;color:#3b82f6;"><i class="fa-solid fa-calendar-check"></i></div>
+          </div>
+        </div>
+        <div class="stat-card" style="border-left:4px solid #ef4444;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div><div class="stat-label">Đang có khách</div><div class="stat-value" id="cnt-occupied">—</div></div>
+            <div class="stat-icon" style="background:#fee2e2;color:#ef4444;"><i class="fa-solid fa-user-check"></i></div>
+          </div>
+        </div>
+        <div class="stat-card" style="border-left:4px solid #f59e0b;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div><div class="stat-label">Chờ dọn phòng</div><div class="stat-value" id="cnt-cleaning">—</div></div>
+            <div class="stat-icon" style="background:#fef9c3;color:#d97706;"><i class="fa-solid fa-broom"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;align-items:center;">
+        <span style="font-size:12px;color:#64748b;font-weight:600;">Trạng thái:</span>
+        <button class="filter-chip active" onclick="setStatusFilter('all',this)">Tất cả</button>
+        <button class="filter-chip" onclick="setStatusFilter('AVAILABLE',this)">
+          <span class="status-dot dot-available"></span>Trống
+        </button>
+        <button class="filter-chip" onclick="setStatusFilter('BOOKED',this)">
+          <span class="status-dot dot-booked"></span>Đã đặt
+        </button>
+        <button class="filter-chip" onclick="setStatusFilter('OCCUPIED',this)">
+          <span class="status-dot dot-occupied"></span>Có khách
+        </button>
+        <button class="filter-chip" onclick="setStatusFilter('CLEANING',this)">
+          <span class="status-dot dot-cleaning"></span>Chờ dọn
+        </button>
+        <span style="font-size:12px;color:#64748b;font-weight:600;margin-left:8px;">Loại:</span>
+        <button class="filter-chip" onclick="setTypeFilter('',this)" id="tf-all">Tất cả</button>
+        <button class="filter-chip" onclick="setTypeFilter('Standard',this)">Standard</button>
+        <button class="filter-chip" onclick="setTypeFilter('Superior',this)">Superior</button>
+        <button class="filter-chip" onclick="setTypeFilter('Deluxe',this)">Deluxe</button>
+        <button class="filter-chip" onclick="setTypeFilter('Suite',this)">Suite</button>
+      </div>
+
+      <!-- Room grid by floor -->
+      <div id="room-grid-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Room detail & action modal -->
+<div id="modal-room" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-header">
+      <h3 style="font-size:18px;font-weight:800;margin:0;font-family:monospace;color:#1e3a5f;" id="mr-title">Phòng —</h3>
+      <button onclick="document.getElementById('modal-room').classList.add('hidden')" style="background:none;border:none;cursor:pointer;font-size:17px;color:#94a3b8;"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;" id="mr-info"></div>
+      <!-- Status update (AC-19.2) -->
+      <div id="mr-action"></div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="document.getElementById('modal-room').classList.add('hidden')" class="btn btn-ghost">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);display:none;align-items:center;gap:10px;z-index:99;">
+  <i class="fa-solid fa-circle-check" style="color:#22c55e;"></i>
+  <span id="toast-msg">OK</span>
+</div>
+
+<script>window.ACTIVE_PAGE = 'rooms';</script>
+<script src="shared/nav.js"></script>
+<script>
+const ROOMS = [
+  { no:'101',type:'Standard',floor:1,price:500000,max:2,status:'AVAILABLE',desc:'View sân vườn, tầng 1' },
+  { no:'102',type:'Standard',floor:1,price:500000,max:2,status:'OCCUPIED', desc:'View sân vườn, tầng 1' },
+  { no:'103',type:'Standard',floor:1,price:500000,max:2,status:'OCCUPIED', desc:'View sân vườn, tầng 1' },
+  { no:'104',type:'Standard',floor:1,price:500000,max:2,status:'AVAILABLE',desc:'View sân vườn, tầng 1' },
+  { no:'105',type:'Standard',floor:1,price:500000,max:2,status:'BOOKED',  desc:'View sân vườn, tầng 1' },
+  { no:'106',type:'Standard',floor:1,price:500000,max:2,status:'AVAILABLE',desc:'View sân vườn, tầng 1' },
+  { no:'107',type:'Standard',floor:1,price:500000,max:2,status:'AVAILABLE',desc:'View sân vườn, tầng 1' },
+  { no:'108',type:'Standard',floor:1,price:500000,max:2,status:'CLEANING', desc:'View sân vườn, tầng 1' },
+  { no:'109',type:'Standard',floor:1,price:500000,max:2,status:'AVAILABLE',desc:'View sân vườn, tầng 1' },
+  { no:'110',type:'Standard',floor:1,price:500000,max:2,status:'OCCUPIED', desc:'View sân vườn, tầng 1' },
+  { no:'201',type:'Superior',floor:2,price:700000,max:2,status:'BOOKED',  desc:'View hồ bơi, ban công nhỏ' },
+  { no:'202',type:'Superior',floor:2,price:700000,max:2,status:'BOOKED',  desc:'View hồ bơi, ban công nhỏ' },
+  { no:'203',type:'Superior',floor:2,price:700000,max:2,status:'AVAILABLE',desc:'View hồ bơi, ban công nhỏ' },
+  { no:'204',type:'Superior',floor:2,price:700000,max:2,status:'OCCUPIED', desc:'View hồ bơi, ban công nhỏ' },
+  { no:'205',type:'Superior',floor:2,price:700000,max:2,status:'AVAILABLE',desc:'View hồ bơi, ban công nhỏ' },
+  { no:'206',type:'Superior',floor:2,price:700000,max:2,status:'CLEANING', desc:'View hồ bơi, ban công nhỏ' },
+  { no:'207',type:'Superior',floor:2,price:700000,max:2,status:'AVAILABLE',desc:'View hồ bơi, ban công nhỏ' },
+  { no:'208',type:'Superior',floor:2,price:700000,max:2,status:'BOOKED',  desc:'View hồ bơi, ban công nhỏ' },
+  { no:'209',type:'Superior',floor:2,price:700000,max:2,status:'AVAILABLE',desc:'View hồ bơi, ban công nhỏ' },
+  { no:'210',type:'Superior',floor:2,price:700000,max:2,status:'OCCUPIED', desc:'View hồ bơi, ban công nhỏ' },
+  { no:'301',type:'Deluxe',  floor:3,price:1000000,max:3,status:'OCCUPIED', desc:'View thành phố, gỗ tự nhiên' },
+  { no:'302',type:'Deluxe',  floor:3,price:1000000,max:3,status:'BOOKED',  desc:'View thành phố, gỗ tự nhiên' },
+  { no:'303',type:'Deluxe',  floor:3,price:1000000,max:3,status:'AVAILABLE',desc:'View thành phố, gỗ tự nhiên' },
+  { no:'304',type:'Deluxe',  floor:3,price:1000000,max:3,status:'AVAILABLE',desc:'View thành phố, gỗ tự nhiên' },
+  { no:'305',type:'Deluxe',  floor:3,price:1000000,max:3,status:'CLEANING', desc:'View thành phố, gỗ tự nhiên' },
+  { no:'401',type:'Suite',   floor:4,price:2000000,max:4,status:'AVAILABLE',desc:'View biển, phòng khách riêng' },
+  { no:'402',type:'Suite',   floor:4,price:2000000,max:4,status:'OCCUPIED', desc:'View biển, phòng khách riêng' },
+  { no:'403',type:'Suite',   floor:4,price:2000000,max:4,status:'BOOKED',  desc:'View biển, phòng khách riêng' },
+  { no:'404',type:'Suite',   floor:4,price:2000000,max:4,status:'AVAILABLE',desc:'View biển, phòng khách riêng' },
+  { no:'405',type:'Suite',   floor:4,price:2000000,max:4,status:'AVAILABLE',desc:'View biển, phòng khách riêng' },
+];
+
+const TYPE_COLORS = { Standard:{bg:'#f0f9ff',text:'#0369a1'}, Superior:{bg:'#f0fdf4',text:'#15803d'}, Deluxe:{bg:'#fdf4ff',text:'#7e22ce'}, Suite:{bg:'#fffbeb',text:'#92400e'} };
+const FLOOR_NAMES = { 1:'Tầng 1 — Standard', 2:'Tầng 2 — Superior', 3:'Tầng 3 — Deluxe', 4:'Tầng 4 — Suite' };
+let statusFilter = 'all', typeFilter = '';
+
+document.addEventListener('DOMContentLoaded', () => { updateStats(); renderGrid(); });
+
+function updateStats() {
+  ['AVAILABLE','BOOKED','OCCUPIED','CLEANING'].forEach(s => {
+    const idMap = { AVAILABLE:'available',BOOKED:'booked',OCCUPIED:'occupied',CLEANING:'cleaning' };
+    document.getElementById('cnt-'+idMap[s]).textContent = ROOMS.filter(r=>r.status===s).length;
+  });
+}
+
+function setStatusFilter(s, el) {
+  statusFilter = s;
+  document.querySelectorAll('.filter-chip').forEach(c => {
+    if (['Trống','Đã đặt','Có khách','Chờ dọn','Tất cả'].some(l=>c.textContent.trim().includes(l.replace('Tất cả','Tất cả')))) {}
+  });
+  el.parentElement.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderGrid();
+}
+
+function setTypeFilter(t, el) {
+  typeFilter = t;
+  document.querySelectorAll('.filter-chip').forEach(c=>{
+    if(['Standard','Superior','Deluxe','Suite'].includes(c.textContent.trim())) c.classList.remove('active');
+  });
+  document.getElementById('tf-all')?.classList.remove('active');
+  el.classList.add('active');
+  renderGrid();
+}
+
+function renderGrid() {
+  const container = document.getElementById('room-grid-container');
+  let rooms = ROOMS;
+  if (statusFilter !== 'all') rooms = rooms.filter(r => r.status === statusFilter);
+  if (typeFilter) rooms = rooms.filter(r => r.type === typeFilter);
+  updateStats();
+
+  const floors = [...new Set(ROOMS.map(r=>r.floor))].sort();
+  container.innerHTML = floors.map(floor => {
+    const floorRooms = rooms.filter(r=>r.floor===floor);
+    if (!floorRooms.length) return '';
+    return `
+      <div style="margin-bottom:24px;">
+        <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+          <i class="fa-solid fa-layer-group" style="color:#c9a84c;"></i> ${FLOOR_NAMES[floor]}
+          <span style="font-size:11px;font-weight:500;color:#94a3b8;">(${floorRooms.length} phòng)</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;">
+          ${floorRooms.map(r => roomCard(r)).join('')}
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="empty-state card"><i class="fa-solid fa-magnifying-glass"></i><p>Không có phòng nào khớp bộ lọc</p></div>';
+}
+
+function roomCard(r) {
+  const cls = { AVAILABLE:'available', BOOKED:'booked', OCCUPIED:'occupied', CLEANING:'cleaning' }[r.status];
+  const tc  = TYPE_COLORS[r.type];
+  const statusLabel = { AVAILABLE:'Trống', BOOKED:'Đã đặt', OCCUPIED:'Có khách', CLEANING:'Chờ dọn' }[r.status];
+  const dotCls = { AVAILABLE:'dot-available', BOOKED:'dot-booked', OCCUPIED:'dot-occupied', CLEANING:'dot-cleaning' }[r.status];
+
+  return `
+    <div class="room-card ${cls}" onclick="openRoomModal('${r.no}')">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+        <div style="font-size:22px;font-weight:900;font-family:monospace;color:#1e3a5f;line-height:1;">${r.no}</div>
+        <span style="background:${tc.bg};color:${tc.text};font-size:9px;font-weight:700;padding:2px 6px;border-radius:99px;text-transform:uppercase;">${r.type}</span>
+      </div>
+      <div style="font-size:11px;color:#64748b;margin-bottom:6px;">
+        <span class="status-dot ${dotCls}"></span>${statusLabel}
+      </div>
+      <div style="font-size:12px;font-weight:600;color:#1e3a5f;">${r.price.toLocaleString('vi-VN')}₫/đêm</div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:2px;"><i class="fa-solid fa-user-group" style="margin-right:3px;"></i>Tối đa ${r.max}</div>
+      ${r.status==='CLEANING'?`<button onclick="event.stopPropagation();markClean('${r.no}')" class="clean-btn"><i class="fa-solid fa-broom"></i> Dọn xong</button>`:''}
+    </div>
+  `;
+}
+
+function openRoomModal(no) {
+  const r = ROOMS.find(x=>x.no===no);
+  const tc = TYPE_COLORS[r.type];
+  const statusMap = { AVAILABLE:'badge-available Trống', BOOKED:'badge-booked Đã đặt', OCCUPIED:'badge-occupied Có khách', CLEANING:'badge-cleaning Chờ dọn' };
+  const [sBadge, sLabel] = statusMap[r.status].split(' ');
+
+  document.getElementById('mr-title').textContent = 'Phòng ' + r.no;
+  document.getElementById('mr-info').innerHTML = [
+    ['Loại phòng',`<span style="background:${tc.bg};color:${tc.text};padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;">${r.type}</span>`],
+    ['Trạng thái',`<span class="badge ${sBadge}">${sLabel}</span>`],
+    ['Tầng',`Tầng ${r.floor}`],
+    ['Sức chứa',`${r.max} người tối đa`],
+    ['Giá/đêm',`<strong style="color:#1e3a5f;">${r.price.toLocaleString('vi-VN')}₫</strong>`],
+    ['Mô tả',r.desc],
+  ].map(([k,v])=>`<div style="background:#f8fafc;border-radius:8px;padding:10px 12px;"><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">${k}</div><div style="font-size:13px;">${v}</div></div>`).join('');
+
+  const action = document.getElementById('mr-action');
+  if (r.status === 'CLEANING') {
+    action.innerHTML = `
+      <div style="background:#fefce8;border:1.5px solid #fde047;border-radius:10px;padding:14px;margin-bottom:10px;">
+        <div style="font-size:12px;color:#92400e;font-weight:600;margin-bottom:8px;"><i class="fa-solid fa-broom" style="margin-right:5px;"></i>Phòng đang chờ vệ sinh</div>
+        <p style="font-size:12px;color:#64748b;margin:0;">Xác nhận phòng đã được dọn dẹp và sẵn sàng đón khách mới.</p>
+      </div>
+      <button onclick="markClean('${r.no}');document.getElementById('modal-room').classList.add('hidden')" class="btn btn-success" style="width:100%;">
+        <i class="fa-solid fa-check-circle"></i> Xác nhận phòng đã dọn xong → AVAILABLE
+      </button>`;
+  } else if (r.status === 'AVAILABLE') {
+    action.innerHTML = `<a href="03-booking-search.html" class="btn btn-primary" style="width:100%;justify-content:center;"><i class="fa-solid fa-calendar-plus"></i> Đặt phòng này</a>`;
+  } else {
+    action.innerHTML = `<div style="background:#f8fafc;border-radius:8px;padding:10px;font-size:12px;color:#64748b;text-align:center;"><i class="fa-solid fa-circle-info" style="margin-right:5px;"></i>Phòng đang ${r.status==='OCCUPIED'?'có khách':'được đặt'}</div>`;
+  }
+
+  document.getElementById('modal-room').classList.remove('hidden');
+}
+
+function markClean(no) {
+  const r = ROOMS.find(x=>x.no===no);
+  if (r) r.status = 'AVAILABLE';
+  renderGrid(); updateStats();
+  showToast(`Phòng ${no} → AVAILABLE`);
+}
+
+function markAllClean() {
+  const cleaning = ROOMS.filter(r=>r.status==='CLEANING');
+  if (!cleaning.length) { showToast('Không có phòng nào chờ dọn','info'); return; }
+  cleaning.forEach(r=>r.status='AVAILABLE');
+  renderGrid(); updateStats();
+  showToast(`Đã cập nhật ${cleaning.length} phòng → AVAILABLE`);
+}
+
+function showToast(msg, type='success') {
+  const t=document.getElementById('toast');
+  document.getElementById('toast-msg').textContent=msg;
+  t.style.display='flex'; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none',3000);
+}
+</script>
+</body>
+</html>

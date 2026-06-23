@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tổng quan — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    /* Alert panel */
+    .alert-item { display:flex; align-items:center; gap:10px; padding:9px 14px;
+      border-radius:8px; font-size:12px; font-weight:500; }
+    .alert-item.critical { background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; }
+    .alert-item.warning  { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; }
+    .alert-item.info     { background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; }
+    .alert-action { margin-left:auto; padding:3px 10px; border-radius:6px; font-size:11px;
+      font-weight:700; border:none; cursor:pointer; white-space:nowrap; text-decoration:none; }
+    .alert-dismiss { background:none; border:none; cursor:pointer; opacity:.5; padding:0 0 0 8px;
+      font-size:14px; line-height:1; }
+    .alert-dismiss:hover { opacity:1; }
+
+    /* KPI card */
+    .kpi-card { background:#fff; border-radius:12px; padding:14px 16px;
+      border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .kpi-trend-up   { color:#16a34a; font-size:11px; font-weight:600; }
+    .kpi-trend-down { color:#ef4444; font-size:11px; font-weight:600; }
+
+    /* Forecast cards */
+    .forecast-card { background:#fff; border-radius:12px; padding:16px 18px;
+      border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .forecast-occ-bar { height:6px; border-radius:9999px; background:#e2e8f0; margin-top:6px; }
+    .forecast-occ-fill { height:6px; border-radius:9999px; transition:width .5s; }
+
+    /* Chart */
+    .chart-card { display:flex; flex-direction:column; }
+    .chart-tab { padding:4px 12px; font-size:12px; border-radius:6px; border:1px solid #e2e8f0;
+      background:#fff; cursor:pointer; color:#64748b; font-weight:500; }
+    .chart-tab.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+    .donut-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      text-align:center; pointer-events:none; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar"></aside>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div>
+        <div class="page-title" style="font-size:16px;">Tổng quan</div>
+        <div id="today-label" class="page-subtitle"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div id="clock" style="font-size:13px;font-weight:600;color:#374151;background:#f8fafc;border:1px solid #e2e8f0;padding:5px 12px;border-radius:8px;"></div>
+        <button id="alertBellBtn" onclick="toggleAlertPanel()"
+          style="position:relative;background:none;border:none;cursor:pointer;padding:6px;">
+          <i class="fa-regular fa-bell" style="font-size:16px;color:#64748b;"></i>
+          <span id="alertDot" style="position:absolute;top:4px;right:4px;width:16px;height:16px;
+            background:#ef4444;border-radius:50%;border:2px solid #fff;font-size:9px;font-weight:700;
+            color:#fff;display:flex;align-items:center;justify-content:center;" id="alertCount">4</span>
+        </button>
+        <button onclick="renderAll()" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
+          padding:6px 12px;cursor:pointer;font-size:12px;color:#374151;display:flex;align-items:center;gap:5px;">
+          <i class="fa-solid fa-rotate-right"></i> Làm mới
+        </button>
+      </div>
+    </header>
+
+    <!-- Page content -->
+    <div class="page-content">
+
+      <!-- ── ALERT PANEL ────────────────────────────────── -->
+      <div id="alertPanel" style="margin-bottom:16px;background:#fff;border-radius:12px;
+        border:1px solid #fca5a5;box-shadow:0 1px 3px rgba(0,0,0,.04);overflow:hidden;">
+        <div style="display:flex;justify-content:space-between;align-items:center;
+          padding:10px 16px;background:#fef2f2;border-bottom:1px solid #fca5a5;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#991b1b;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Cần xử lý ngay — <span id="alertPanelCount">4</span> vấn đề</span>
+          </div>
+          <button onclick="dismissAllAlerts()"
+            style="font-size:12px;color:#64748b;background:none;border:none;cursor:pointer;font-weight:500;">
+            Đánh dấu đã xem <i class="fa-solid fa-check" style="margin-left:4px;"></i>
+          </button>
+        </div>
+        <div id="alertList" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;"></div>
+      </div>
+
+      <!-- ── ROW 1: 4 Room status cards ────────────────── -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px;">
+        <div class="stat-card" style="border-left:4px solid #16a34a;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+              <div class="stat-label">Phòng trống</div>
+              <div class="stat-value" id="count-available">—</div>
+              <div style="margin-top:6px;font-size:12px;color:#16a34a;font-weight:600;">
+                <i class="fa-solid fa-circle-check" style="margin-right:4px;"></i>Sẵn sàng nhận khách
+              </div>
+            </div>
+            <div class="stat-icon" style="background:#dcfce7;color:#16a34a;"><i class="fa-solid fa-door-open"></i></div>
+          </div>
+        </div>
+        <div class="stat-card" style="border-left:4px solid #3b82f6;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+              <div class="stat-label">Đã đặt trước</div>
+              <div class="stat-value" id="count-booked">—</div>
+              <div style="margin-top:6px;font-size:12px;color:#3b82f6;font-weight:600;">
+                <i class="fa-solid fa-calendar-check" style="margin-right:4px;"></i>Chờ check-in
+              </div>
+            </div>
+            <div class="stat-icon" style="background:#dbeafe;color:#3b82f6;"><i class="fa-solid fa-calendar-check"></i></div>
+          </div>
+        </div>
+        <div class="stat-card" style="border-left:4px solid #ef4444;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+              <div class="stat-label">Đang có khách</div>
+              <div class="stat-value" id="count-occupied">—</div>
+              <div style="margin-top:6px;font-size:12px;color:#ef4444;font-weight:600;">
+                <i class="fa-solid fa-user-check" style="margin-right:4px;"></i>Đang lưu trú
+              </div>
+            </div>
+            <div class="stat-icon" style="background:#fee2e2;color:#ef4444;"><i class="fa-solid fa-user-check"></i></div>
+          </div>
+        </div>
+        <div class="stat-card" style="border-left:4px solid #f59e0b;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+              <div class="stat-label">Chờ dọn phòng</div>
+              <div class="stat-value" id="count-cleaning">—</div>
+              <div style="margin-top:6px;font-size:12px;color:#d97706;font-weight:600;">
+                <i class="fa-solid fa-broom" style="margin-right:4px;"></i>Chưa vệ sinh
+              </div>
+            </div>
+            <div class="stat-icon" style="background:#fef9c3;color:#d97706;"><i class="fa-solid fa-broom"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ROW 2: KPI cards ───────────────────────────── -->
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:16px;">
+
+        <!-- Check-in today -->
+        <div class="kpi-card" style="display:flex;align-items:center;gap:12px;">
+          <div style="width:40px;height:40px;border-radius:10px;background:#ede9fe;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-right-to-bracket" style="color:#7c3aed;font-size:16px;"></i>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Check-in hôm nay</div>
+            <div style="font-size:22px;font-weight:700;color:#0f172a;line-height:1.2;" id="count-checkin-today">—</div>
+          </div>
+        </div>
+
+        <!-- Check-out today -->
+        <div class="kpi-card" style="display:flex;align-items:center;gap:12px;">
+          <div style="width:40px;height:40px;border-radius:10px;background:#fce7f3;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-right-from-bracket" style="color:#be185d;font-size:16px;"></i>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Check-out hôm nay</div>
+            <div style="font-size:22px;font-weight:700;color:#0f172a;line-height:1.2;" id="count-checkout-today">—</div>
+          </div>
+        </div>
+
+        <!-- Occupancy % tonight -->
+        <div class="kpi-card">
+          <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">
+            Công suất tối nay
+          </div>
+          <div style="display:flex;align-items:baseline;gap:6px;">
+            <div style="font-size:24px;font-weight:700;color:#1e3a5f;" id="kpi-occ-pct">—</div>
+            <div class="kpi-trend-up" id="kpi-occ-trend"><i class="fa-solid fa-arrow-trend-up"></i> +5%</div>
+          </div>
+          <div style="background:#e2e8f0;border-radius:9999px;height:5px;margin-top:6px;">
+            <div id="kpi-occ-bar" style="height:5px;border-radius:9999px;background:linear-gradient(90deg,#3b82f6,#1e3a5f);transition:width .5s;"></div>
+          </div>
+        </div>
+
+        <!-- RevPAR -->
+        <div class="kpi-card">
+          <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">RevPAR</div>
+            <div style="position:relative;display:inline-block;">
+              <i class="fa-solid fa-circle-question" style="color:#94a3b8;font-size:11px;cursor:help;"
+                title="Revenue Per Available Room — Doanh thu phòng / Tổng số phòng sẵn có. KPI đo hiệu quả khai thác toàn bộ công suất khách sạn."></i>
+            </div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:6px;">
+            <div style="font-size:18px;font-weight:700;color:#1e3a5f;" id="kpi-revpar">—</div>
+          </div>
+          <div class="kpi-trend-up" id="kpi-revpar-trend" style="margin-top:2px;">
+            <i class="fa-solid fa-arrow-trend-up"></i> +12% vs hôm qua
+          </div>
+        </div>
+
+        <!-- ADR -->
+        <div class="kpi-card">
+          <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">ADR</div>
+            <i class="fa-solid fa-circle-question" style="color:#94a3b8;font-size:11px;cursor:help;"
+              title="Average Daily Rate — Doanh thu phòng / Số phòng đang có khách. KPI đo mức giá bình quân mỗi phòng đang bán được."></i>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:6px;">
+            <div style="font-size:18px;font-weight:700;color:#1e3a5f;" id="kpi-adr">—</div>
+          </div>
+          <div class="kpi-trend-up" id="kpi-adr-trend" style="margin-top:2px;">
+            <i class="fa-solid fa-arrow-trend-up"></i> +8% vs hôm qua
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── ROW 3: Charts ──────────────────────────────── -->
+      <div style="display:grid;grid-template-columns:260px 1fr 1fr;gap:16px;margin-bottom:16px;">
+
+        <!-- Chart 1: Donut -->
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3 class="card-title" style="font-size:13px;">
+              <i class="fa-solid fa-circle-half-stroke" style="color:var(--gold);margin-right:6px;"></i>Tình trạng phòng
+            </h3>
+          </div>
+          <div class="card-body" style="padding:12px 16px 16px;">
+            <div style="position:relative;height:170px;">
+              <canvas id="chartRoomStatus"></canvas>
+              <div class="donut-center">
+                <div style="font-size:20px;font-weight:700;color:#1e293b;" id="donutTotal">30</div>
+                <div style="font-size:10px;color:#94a3b8;font-weight:500;">tổng phòng</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px;">
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;">
+                <span style="width:9px;height:9px;border-radius:2px;background:#16a34a;flex-shrink:0;"></span>
+                <span style="color:#64748b;">Trống <b id="leg-available" style="color:#1e293b;"></b></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;">
+                <span style="width:9px;height:9px;border-radius:2px;background:#3b82f6;flex-shrink:0;"></span>
+                <span style="color:#64748b;">Đặt trước <b id="leg-booked" style="color:#1e293b;"></b></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;">
+                <span style="width:9px;height:9px;border-radius:2px;background:#ef4444;flex-shrink:0;"></span>
+                <span style="color:#64748b;">Có khách <b id="leg-occupied" style="color:#1e293b;"></b></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;">
+                <span style="width:9px;height:9px;border-radius:2px;background:#f59e0b;flex-shrink:0;"></span>
+                <span style="color:#64748b;">Dọn phòng <b id="leg-cleaning" style="color:#1e293b;"></b></span>
+              </div>
+            </div>
+            <!-- Breakdown by type -->
+            <div style="margin-top:12px;border-top:1px solid #f1f5f9;padding-top:10px;">
+              <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Theo loại phòng</div>
+              <div id="typeBreakdown" style="display:flex;flex-direction:column;gap:4px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 2: Activity bar -->
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3 class="card-title" style="font-size:13px;">
+              <i class="fa-solid fa-users" style="color:var(--gold);margin-right:6px;"></i>Lượt khách 7 ngày qua
+            </h3>
+            <div style="display:flex;gap:8px;">
+              <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#64748b;">
+                <span style="width:10px;height:10px;border-radius:2px;background:#6366f1;display:inline-block;"></span>Check-in
+              </span>
+              <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#64748b;">
+                <span style="width:10px;height:10px;border-radius:2px;background:#f472b6;display:inline-block;"></span>Check-out
+              </span>
+            </div>
+          </div>
+          <div class="card-body" style="padding:8px 16px 16px;position:relative;height:230px;">
+            <canvas id="chartActivity"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Occupancy line -->
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3 class="card-title" style="font-size:13px;">
+              <i class="fa-solid fa-chart-line" style="color:var(--gold);margin-right:6px;"></i>Xu hướng công suất
+            </h3>
+            <div style="display:flex;gap:4px;">
+              <button class="chart-tab active" onclick="switchOccTab(7,this)">7N</button>
+              <button class="chart-tab" onclick="switchOccTab(14,this)">14N</button>
+              <button class="chart-tab" onclick="switchOccTab(30,this)">30N</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding:8px 16px 16px;position:relative;height:230px;">
+            <canvas id="chartOccupancy"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ROW 4: Revenue chart ───────────────────────── -->
+      <div class="card chart-card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h3 class="card-title" style="font-size:13px;">
+            <i class="fa-solid fa-sack-dollar" style="color:var(--gold);margin-right:6px;"></i>Doanh thu phòng
+          </h3>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div style="display:flex;gap:8px;">
+              <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#64748b;">
+                <span style="width:10px;height:10px;border-radius:2px;background:#1e3a5f;display:inline-block;"></span>Tuần này
+              </span>
+              <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#64748b;">
+                <span style="width:26px;height:2px;background:#94a3b8;border-top:2px dashed #94a3b8;display:inline-block;"></span>Tuần trước
+              </span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="chart-tab active" onclick="switchRevTab(7,this)">7 ngày</button>
+              <button class="chart-tab" onclick="switchRevTab(14,this)">14 ngày</button>
+            </div>
+            <div style="font-size:12px;color:#64748b;padding-left:12px;border-left:1px solid #e2e8f0;">
+              Tổng tuần: <strong style="color:var(--navy);" id="revWeekTotal">—</strong>
+              <span id="revVsLastWeek" class="kpi-trend-up" style="margin-left:6px;"></span>
+            </div>
+          </div>
+        </div>
+        <div class="card-body" style="padding:8px 20px 16px;position:relative;height:190px;">
+          <canvas id="chartRevenue"></canvas>
+        </div>
+      </div>
+
+      <!-- ── ROW 5: 3-day forecast ──────────────────────── -->
+      <div style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <i class="fa-solid fa-calendar-days" style="color:var(--navy);font-size:14px;"></i>
+          <span style="font-size:13px;font-weight:700;color:var(--navy);">Dự báo công suất 3 ngày tới</span>
+          <span style="font-size:11px;color:#94a3b8;">(dựa trên booking đã xác nhận)</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;" id="forecastRow"></div>
+      </div>
+
+      <!-- ── ROW 6: Room map + Today schedule ──────────── -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-map" style="color:#c9a84c;margin-right:6px;"></i>Sơ đồ phòng</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:11px;display:flex;align-items:center;gap:3px;">
+                <span style="width:9px;height:9px;background:#dcfce7;border:1px solid #86efac;border-radius:2px;display:inline-block;"></span>Trống
+              </span>
+              <span style="font-size:11px;display:flex;align-items:center;gap:3px;">
+                <span style="width:9px;height:9px;background:#dbeafe;border:1px solid #93c5fd;border-radius:2px;display:inline-block;"></span>Đặt trước
+              </span>
+              <span style="font-size:11px;display:flex;align-items:center;gap:3px;">
+                <span style="width:9px;height:9px;background:#fee2e2;border:1px solid #fca5a5;border-radius:2px;display:inline-block;"></span>Có khách
+              </span>
+              <span style="font-size:11px;display:flex;align-items:center;gap:3px;">
+                <span style="width:9px;height:9px;background:#fef9c3;border:1px solid #fde047;border-radius:2px;display:inline-block;"></span>Dọn phòng
+              </span>
+            </div>
+          </div>
+          <div class="card-body" id="room-map" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card" style="flex:1;">
+            <div class="card-header">
+              <h3 class="card-title" style="color:#7c3aed;">
+                <i class="fa-solid fa-right-to-bracket" style="margin-right:6px;"></i>Check-in hôm nay
+              </h3>
+              <a href="05-checkin.html" style="font-size:12px;color:#2563eb;text-decoration:none;font-weight:500;">Xem tất cả →</a>
+            </div>
+            <div id="checkin-list" style="max-height:200px;overflow-y:auto;"></div>
+          </div>
+          <div class="card" style="flex:1;">
+            <div class="card-header">
+              <h3 class="card-title" style="color:#be185d;">
+                <i class="fa-solid fa-right-from-bracket" style="margin-right:6px;"></i>Check-out hôm nay
+              </h3>
+              <a href="07-checkout.html" style="font-size:12px;color:#2563eb;text-decoration:none;font-weight:500;">Xem tất cả →</a>
+            </div>
+            <div id="checkout-list" style="max-height:200px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ROW 7: Recent bookings ─────────────────────── -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">
+            <i class="fa-solid fa-clock-rotate-left" style="color:#c9a84c;margin-right:6px;"></i>Booking gần đây
+          </h3>
+          <a href="04-booking-list.html" class="btn btn-ghost btn-sm">
+            <i class="fa-solid fa-arrow-right"></i> Xem tất cả
+          </a>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mã booking</th>
+                <th>Khách đại diện</th>
+                <th>Phòng</th>
+                <th>Check-in</th>
+                <th>Check-out</th>
+                <th>Trạng thái</th>
+                <th>Tạo lúc</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="recent-bookings"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div>
+</div>
+
+<!-- FAB -->
+<div style="position:fixed;bottom:28px;right:28px;display:flex;flex-direction:column;gap:10px;align-items:flex-end;">
+  <div id="fab-menu" style="display:none;flex-direction:column;gap:8px;align-items:flex-end;margin-bottom:4px;">
+    <a href="03-booking-search.html" style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;
+      border-radius:24px;padding:8px 16px 8px 12px;text-decoration:none;color:#1e293b;font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+      <span style="width:28px;height:28px;background:#dbeafe;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+        <i class="fa-solid fa-calendar-plus" style="color:#2563eb;font-size:12px;"></i>
+      </span>Đặt phòng mới
+    </a>
+    <a href="05-checkin.html" style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;
+      border-radius:24px;padding:8px 16px 8px 12px;text-decoration:none;color:#1e293b;font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+      <span style="width:28px;height:28px;background:#ede9fe;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+        <i class="fa-solid fa-right-to-bracket" style="color:#7c3aed;font-size:12px;"></i>
+      </span>Check-in khách
+    </a>
+    <a href="07-checkout.html" style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;
+      border-radius:24px;padding:8px 16px 8px 12px;text-decoration:none;color:#1e293b;font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+      <span style="width:28px;height:28px;background:#fce7f3;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+        <i class="fa-solid fa-right-from-bracket" style="color:#be185d;font-size:12px;"></i>
+      </span>Check-out & Thanh toán
+    </a>
+  </div>
+  <button id="fab-btn" onclick="toggleFab()" style="width:52px;height:52px;border-radius:50%;
+    background:linear-gradient(135deg,#1e3a5f,#2d5a8e);color:#fff;border:none;cursor:pointer;
+    font-size:20px;box-shadow:0 6px 20px rgba(30,58,95,.4);transition:transform .2s;">
+    <i class="fa-solid fa-plus" id="fab-icon"></i>
+  </button>
+</div>
+
+<script>window.ACTIVE_PAGE = 'dashboard';</script>
+<script src="shared/nav.js"></script>
+<script>
+// ── Mock data ──────────────────────────────────────────────
+// More realistic occupancy: 13 occupied (43%), 6 booked, 8 available, 3 cleaning
+const ROOMS = [
+  // Floor 1 — Standard 500k
+  { no:'101', type:'Standard', floor:1, status:'OCCUPIED',  price:500000, max:2 },
+  { no:'102', type:'Standard', floor:1, status:'OCCUPIED',  price:500000, max:2 },
+  { no:'103', type:'Standard', floor:1, status:'OCCUPIED',  price:500000, max:2 },
+  { no:'104', type:'Standard', floor:1, status:'AVAILABLE', price:500000, max:2 },
+  { no:'105', type:'Standard', floor:1, status:'BOOKED',    price:500000, max:2 },
+  { no:'106', type:'Standard', floor:1, status:'OCCUPIED',  price:500000, max:2 },
+  { no:'107', type:'Standard', floor:1, status:'AVAILABLE', price:500000, max:2 },
+  { no:'108', type:'Standard', floor:1, status:'CLEANING',  price:500000, max:2 },
+  { no:'109', type:'Standard', floor:1, status:'OCCUPIED',  price:500000, max:2 },
+  { no:'110', type:'Standard', floor:1, status:'OCCUPIED',  price:500000, max:2 },
+  // Floor 2 — Superior 700k
+  { no:'201', type:'Superior', floor:2, status:'BOOKED',    price:700000, max:2 },
+  { no:'202', type:'Superior', floor:2, status:'BOOKED',    price:700000, max:2 },
+  { no:'203', type:'Superior', floor:2, status:'OCCUPIED',  price:700000, max:2 },
+  { no:'204', type:'Superior', floor:2, status:'OCCUPIED',  price:700000, max:2 },
+  { no:'205', type:'Superior', floor:2, status:'AVAILABLE', price:700000, max:2 },
+  { no:'206', type:'Superior', floor:2, status:'CLEANING',  price:700000, max:2 },
+  { no:'207', type:'Superior', floor:2, status:'OCCUPIED',  price:700000, max:2 },
+  { no:'208', type:'Superior', floor:2, status:'BOOKED',    price:700000, max:2 },
+  { no:'209', type:'Superior', floor:2, status:'AVAILABLE', price:700000, max:2 },
+  { no:'210', type:'Superior', floor:2, status:'OCCUPIED',  price:700000, max:2 },
+  // Floor 3 — Deluxe 1M
+  { no:'301', type:'Deluxe',   floor:3, status:'OCCUPIED',  price:1000000, max:3 },
+  { no:'302', type:'Deluxe',   floor:3, status:'BOOKED',    price:1000000, max:3 },
+  { no:'303', type:'Deluxe',   floor:3, status:'AVAILABLE', price:1000000, max:3 },
+  { no:'304', type:'Deluxe',   floor:3, status:'AVAILABLE', price:1000000, max:3 },
+  { no:'305', type:'Deluxe',   floor:3, status:'CLEANING',  price:1000000, max:3 },
+  // Floor 4 — Suite 2M
+  { no:'401', type:'Suite',    floor:4, status:'AVAILABLE', price:2000000, max:4 },
+  { no:'402', type:'Suite',    floor:4, status:'OCCUPIED',  price:2000000, max:4 },
+  { no:'403', type:'Suite',    floor:4, status:'BOOKED',    price:2000000, max:4 },
+  { no:'404', type:'Suite',    floor:4, status:'AVAILABLE', price:2000000, max:4 },
+  { no:'405', type:'Suite',    floor:4, status:'OCCUPIED',  price:2000000, max:4 },
+];
+
+const CHECKINS_TODAY = [
+  { bookingCode:'BK-20260623-0041', name:'Trần Thị Hoa',    rooms:['201','202'], guests:3 },
+  { bookingCode:'BK-20260623-0042', name:'Nguyễn Văn Bình', rooms:['105'],       guests:2 },
+  { bookingCode:'BK-20260623-0043', name:'Lê Minh Tuấn',    rooms:['302'],       guests:2 },
+  { bookingCode:'BK-20260623-0044', name:'Phạm Thị Lan',    rooms:['403'],       guests:4 },
+];
+
+const CHECKOUTS_TODAY = [
+  { bookingCode:'BK-20260621-0038', name:'Đỗ Quang Hùng',  rooms:['106'],       guests:1, overdue: false },
+  { bookingCode:'BK-20260621-0039', name:'Hoàng Thị Mai',  rooms:['204','210'], guests:3, overdue: true  },
+];
+
+const RECENT_BOOKINGS = [
+  { code:'BK-20260623-0044', name:'Phạm Thị Lan',    phone:'0901234567', rooms:['403'],       checkIn:'23/06/2026', checkOut:'26/06/2026', status:'BOOKED',    createdAt:'09:42' },
+  { code:'BK-20260623-0043', name:'Lê Minh Tuấn',    phone:'0912345678', rooms:['302'],       checkIn:'23/06/2026', checkOut:'25/06/2026', status:'BOOKED',    createdAt:'09:15' },
+  { code:'BK-20260623-0042', name:'Nguyễn Văn Bình', phone:'0923456789', rooms:['105'],       checkIn:'23/06/2026', checkOut:'24/06/2026', status:'BOOKED',    createdAt:'08:50' },
+  { code:'BK-20260623-0041', name:'Trần Thị Hoa',    phone:'0934567890', rooms:['201','202'], checkIn:'23/06/2026', checkOut:'27/06/2026', status:'BOOKED',    createdAt:'08:20' },
+  { code:'BK-20260622-0040', name:'Vũ Đức Anh',      phone:'0945678901', rooms:['303'],       checkIn:'22/06/2026', checkOut:'24/06/2026', status:'BOOKED',    createdAt:'Hôm qua' },
+  { code:'BK-20260621-0039', name:'Hoàng Thị Mai',   phone:'0956789012', rooms:['204','210'], checkIn:'21/06/2026', checkOut:'23/06/2026', status:'BOOKED',    createdAt:'21/06' },
+  { code:'BK-20260620-0037', name:'Bùi Văn Cường',   phone:'0967890123', rooms:['402'],       checkIn:'20/06/2026', checkOut:'22/06/2026', status:'CANCELLED', createdAt:'20/06' },
+];
+
+// ── Alerts ─────────────────────────────────────────────────
+let ALERTS = [
+  {
+    id: 'A1', level: 'critical',
+    icon: 'fa-triangle-exclamation',
+    msg: '<strong>Phòng 204, 210</strong> — Hoàng Thị Mai (BK-20260621-0039) quá giờ check-out 11:00, chưa rời phòng. Sắp block 2 phòng đang có khách đặt.',
+    action: 'Xử lý checkout', href: '07-checkout.html'
+  },
+  {
+    id: 'A2', level: 'warning',
+    icon: 'fa-broom',
+    msg: '<strong>Phòng 305</strong> — Đang trong trạng thái dọn phòng hơn 3 giờ, chưa báo hoàn thành. Khách check-in lúc 14:00.',
+    action: 'Xem phòng', href: '08-rooms.html'
+  },
+  {
+    id: 'A3', level: 'warning',
+    icon: 'fa-file-invoice-dollar',
+    msg: '<strong>1 công nợ quá hạn</strong> — CN-20260615-001, Trần Minh Hoàng, hạn 18/06/2026, số tiền <strong>3.500.000 ₫</strong>.',
+    action: 'Thu nợ ngay', href: '09-debts.html'
+  },
+  {
+    id: 'A4', level: 'info',
+    icon: 'fa-clock',
+    msg: '<strong>BK-20260623-0042</strong> — Nguyễn Văn Bình (phòng 105) check-in 14:00 nhưng chưa đến (đã 15:30). Cần liên hệ xác nhận.',
+    action: 'Xem booking', href: '04-booking-list.html'
+  },
+];
+let dismissedAlerts = new Set();
+
+// ── 3-day forecast ──────────────────────────────────────────
+const FORECAST = [
+  {
+    label: 'Hôm nay', date: '23/6', isToday: true,
+    arrivals: 4, departures: 2,
+    currentOcc: 13, // after check-outs + check-ins tonight
+    afterOcc: 15, totalRooms: 30,
+    available: 8, pctColor: '#3b82f6',
+    note: '4 phòng đang dọn',
+  },
+  {
+    label: 'Ngày mai', date: '24/6', isToday: false,
+    arrivals: 3, departures: 4,
+    currentOcc: 15, afterOcc: 14, totalRooms: 30,
+    available: 10, pctColor: '#8b5cf6',
+    note: '10 phòng trống có thể nhận walk-in',
+  },
+  {
+    label: 'Ngày kia', date: '25/6', isToday: false,
+    arrivals: 7, departures: 2,
+    currentOcc: 14, afterOcc: 19, totalRooms: 30,
+    available: 4, pctColor: '#f59e0b',
+    note: 'Cần chuẩn bị nhân sự — gần đầy phòng',
+  },
+];
+
+// ── Chart mock data ────────────────────────────────────────
+const ACTIVITY_7 = {
+  labels:  ['17/6','18/6','19/6','20/6','21/6','22/6','23/6'],
+  checkin: [6,     8,     5,     7,     6,     9,     4],
+  checkout:[4,     5,     7,     4,     5,     6,     2],
+};
+
+function genOccupancy(days) {
+  const base = [58,62,55,60,65,70,64, 59,61,56,63,68,72,66, 60,55,62,65,69,73,67, 62,59,63,66,71,75,68, 61,64,68,72];
+  const labels = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date('2026-06-23'); d.setDate(d.getDate() - i);
+    labels.push(`${d.getDate()}/${d.getMonth()+1}`);
+  }
+  return { labels, data: base.slice(base.length - days) };
+}
+
+// Revenue this week + last week (triệu VND)
+const REV_7 = {
+  labels:     ['17/6','18/6','19/6','20/6','21/6','22/6','23/6'],
+  thisWeek:   [52,    68,    45,    62,    58,    75,    72],
+  lastWeek:   [48,    55,    50,    57,    52,    69,    65],
+};
+const REV_14 = {
+  labels:     ['10/6','11/6','12/6','13/6','14/6','15/6','16/6','17/6','18/6','19/6','20/6','21/6','22/6','23/6'],
+  thisWeek:   [40,    55,    42,    50,    48,    60,    55,    52,    68,    45,    62,    58,    75,    72],
+  lastWeek:   [38,    48,    40,    45,    44,    56,    50,    48,    55,    50,    57,    52,    69,    65],
+};
+
+// ── Chart instances ────────────────────────────────────────
+let chartRoomStatus, chartActivity, chartOccupancy, chartRevenue;
+let occDays = 7, revDays = 7;
+
+function initChartRoomStatus() {
+  const cnt = s => ROOMS.filter(r => r.status === s).length;
+  const av = cnt('AVAILABLE'), bk = cnt('BOOKED'), oc = cnt('OCCUPIED'), cl = cnt('CLEANING');
+
+  document.getElementById('leg-available').textContent = av;
+  document.getElementById('leg-booked').textContent = bk;
+  document.getElementById('leg-occupied').textContent = oc;
+  document.getElementById('leg-cleaning').textContent = cl;
+  document.getElementById('donutTotal').textContent = ROOMS.length;
+
+  // Breakdown by type
+  const types = ['Standard','Superior','Deluxe','Suite'];
+  const typeColors = { Standard:'#64748b', Superior:'#3b82f6', Deluxe:'#8b5cf6', Suite:'#f59e0b' };
+  document.getElementById('typeBreakdown').innerHTML = types.map(t => {
+    const all = ROOMS.filter(r => r.type === t);
+    const occ = all.filter(r => r.status === 'OCCUPIED' || r.status === 'BOOKED').length;
+    const pct = Math.round(occ / all.length * 100);
+    return `<div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748b;margin-bottom:2px;">
+        <span>${t}</span><span style="font-weight:600;color:${typeColors[t]};">${pct}%</span>
+      </div>
+      <div style="height:4px;background:#f1f5f9;border-radius:9999px;">
+        <div style="height:4px;border-radius:9999px;background:${typeColors[t]};width:${pct}%;transition:width .5s;"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  if (chartRoomStatus) chartRoomStatus.destroy();
+  chartRoomStatus = new Chart(document.getElementById('chartRoomStatus'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Trống','Đặt trước','Có khách','Dọn phòng'],
+      datasets: [{
+        data: [av, bk, oc, cl],
+        backgroundColor: ['#16a34a','#3b82f6','#ef4444','#f59e0b'],
+        borderWidth: 2, borderColor: '#fff', hoverOffset: 6,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '70%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} phòng (${Math.round(ctx.raw/ROOMS.length*100)}%)` } },
+      },
+    },
+  });
+}
+
+function initChartActivity() {
+  if (chartActivity) chartActivity.destroy();
+  chartActivity = new Chart(document.getElementById('chartActivity'), {
+    type: 'bar',
+    data: {
+      labels: ACTIVITY_7.labels,
+      datasets: [
+        { label:'Check-in',  data: ACTIVITY_7.checkin,  backgroundColor:'rgba(99,102,241,.85)', borderRadius:4, barPercentage:.6, categoryPercentage:.75 },
+        { label:'Check-out', data: ACTIVITY_7.checkout, backgroundColor:'rgba(244,114,182,.85)', borderRadius:4, barPercentage:.6, categoryPercentage:.75 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display:false }, tooltip: { mode:'index', intersect:false } },
+      scales: {
+        x: { grid:{display:false}, ticks:{font:{size:11},color:'#94a3b8'} },
+        y: { grid:{color:'#f1f5f9'}, beginAtZero:true, ticks:{stepSize:2,font:{size:11},color:'#94a3b8'} },
+      },
+    },
+  });
+}
+
+function initChartOccupancy(days) {
+  const { labels, data } = genOccupancy(days);
+  if (chartOccupancy) chartOccupancy.destroy();
+  chartOccupancy = new Chart(document.getElementById('chartOccupancy'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label:'Công suất (%)', data,
+        borderColor:'#1e3a5f', backgroundColor:'rgba(30,58,95,.08)',
+        borderWidth:2, pointRadius: days<=14?4:2, pointBackgroundColor:'#fff',
+        pointBorderColor:'#1e3a5f', pointBorderWidth:2, tension:.4, fill:true,
+      }],
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${ctx.raw}%`}} },
+      scales: {
+        x: { grid:{display:false}, ticks:{font:{size:10},color:'#94a3b8',maxTicksLimit:8} },
+        y: { grid:{color:'#f1f5f9'}, min:30, max:100,
+          ticks:{font:{size:11},color:'#94a3b8',callback:v=>v+'%'} },
+      },
+    },
+  });
+}
+
+function initChartRevenue(days) {
+  const rev = days === 7 ? REV_7 : REV_14;
+  const weekSum = rev.thisWeek.slice(-7).reduce((s,v)=>s+v,0);
+  const lastSum = rev.lastWeek.slice(-7).reduce((s,v)=>s+v,0);
+  const vsLast = Math.round((weekSum - lastSum) / lastSum * 100);
+
+  document.getElementById('revWeekTotal').textContent = weekSum.toLocaleString('vi-VN') + ' triệu ₫';
+  const trendEl = document.getElementById('revVsLastWeek');
+  trendEl.className = vsLast >= 0 ? 'kpi-trend-up' : 'kpi-trend-down';
+  trendEl.innerHTML = `<i class="fa-solid fa-arrow-trend-${vsLast>=0?'up':'down'}"></i> ${vsLast>=0?'+':''}${vsLast}% vs tuần trước`;
+
+  if (chartRevenue) chartRevenue.destroy();
+  chartRevenue = new Chart(document.getElementById('chartRevenue'), {
+    type: 'bar',
+    data: {
+      labels: rev.labels,
+      datasets: [
+        {
+          label:'Tuần này',
+          data: rev.thisWeek,
+          backgroundColor: rev.thisWeek.map((v,i) => i === rev.thisWeek.length-1 ? '#c9a84c' : 'rgba(30,58,95,.75)'),
+          borderRadius:4, barPercentage:.6, order:2,
+        },
+        {
+          label:'Tuần trước',
+          data: rev.lastWeek,
+          type:'line',
+          borderColor:'#94a3b8', borderWidth:1.5,
+          borderDash:[4,4],
+          pointRadius:0, fill:false,
+          tension:.4, order:1,
+        },
+      ],
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend:{display:false},
+        tooltip:{mode:'index',intersect:false,callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.raw}M ₫`}},
+      },
+      scales: {
+        x: { grid:{display:false}, ticks:{font:{size:10},color:'#94a3b8',maxTicksLimit:10} },
+        y: { grid:{color:'#f1f5f9'}, beginAtZero:true,
+          ticks:{font:{size:11},color:'#94a3b8',callback:v=>v+'M'} },
+      },
+    },
+  });
+}
+
+// ── KPI computation ────────────────────────────────────────
+function renderKPIs() {
+  const occupied = ROOMS.filter(r => r.status === 'OCCUPIED');
+  const totalRevToday = occupied.reduce((s, r) => s + r.price, 0);
+  const total = ROOMS.length;
+
+  // Tonight: occupied + today arrivals - today departures
+  const tonightOcc = occupied.length + CHECKINS_TODAY.length - CHECKOUTS_TODAY.length;
+  const pct = Math.round(tonightOcc / total * 100);
+  const adr = occupied.length > 0 ? Math.round(totalRevToday / occupied.length) : 0;
+  const revpar = Math.round(totalRevToday / total);
+
+  document.getElementById('kpi-occ-pct').textContent = pct + '%';
+  document.getElementById('kpi-occ-bar').style.width = pct + '%';
+
+  const fmtMoney = n => (n >= 1000000)
+    ? (n/1000000).toFixed(1).replace('.0','') + ' triệu ₫'
+    : n.toLocaleString('vi-VN') + ' ₫';
+
+  document.getElementById('kpi-revpar').textContent = fmtMoney(revpar);
+  document.getElementById('kpi-adr').textContent = fmtMoney(adr);
+}
+
+// ── Alert panel ────────────────────────────────────────────
+function renderAlerts() {
+  const visible = ALERTS.filter(a => !dismissedAlerts.has(a.id));
+  const panel = document.getElementById('alertPanel');
+  const list = document.getElementById('alertList');
+
+  if (visible.length === 0) {
+    panel.style.display = 'none';
+    document.getElementById('alertDot').style.display = 'none';
+    return;
+  }
+
+  panel.style.display = 'block';
+  document.getElementById('alertDot').textContent = visible.length;
+  document.getElementById('alertDot').style.display = 'flex';
+  document.getElementById('alertPanelCount').textContent = visible.length;
+
+  const levelColors = {
+    critical: { bg:'#fee2e2', border:'#fca5a5', color:'#991b1b', actionBg:'#ef4444', actionColor:'#fff' },
+    warning:  { bg:'#fff7ed', border:'#fed7aa', color:'#9a3412', actionBg:'#f97316', actionColor:'#fff' },
+    info:     { bg:'#eff6ff', border:'#bfdbfe', color:'#1e40af', actionBg:'#dbeafe', actionColor:'#1e40af' },
+  };
+
+  list.innerHTML = visible.map(a => {
+    const c = levelColors[a.level];
+    return `<div class="alert-item ${a.level}" id="alert-${a.id}" style="background:${c.bg};border-color:${c.border};color:${c.color};">
+      <i class="fa-solid ${a.icon}" style="font-size:14px;flex-shrink:0;"></i>
+      <span style="flex:1;">${a.msg}</span>
+      <a href="${a.href}" class="alert-action" style="background:${c.actionBg};color:${c.actionColor};">${a.action}</a>
+      <button class="alert-dismiss" onclick="dismissAlert('${a.id}')" title="Bỏ qua">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function dismissAlert(id) {
+  dismissedAlerts.add(id);
+  renderAlerts();
+}
+
+function dismissAllAlerts() {
+  ALERTS.forEach(a => dismissedAlerts.add(a.id));
+  renderAlerts();
+}
+
+function toggleAlertPanel() {
+  const panel = document.getElementById('alertPanel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+// ── 3-day forecast ──────────────────────────────────────────
+function renderForecast() {
+  const container = document.getElementById('forecastRow');
+  container.innerHTML = FORECAST.map(f => {
+    const pct = Math.round(f.afterOcc / f.totalRooms * 100);
+    const isHighOcc = pct >= 60;
+    const urgencyNote = pct >= 80
+      ? `<span style="font-size:10px;font-weight:700;color:#ef4444;"><i class="fa-solid fa-circle-exclamation"></i> SẮP ĐẦY PHÒNG</span>`
+      : pct >= 60
+        ? `<span style="font-size:10px;color:#f97316;font-weight:600;"><i class="fa-solid fa-circle-info"></i> ${f.note}</span>`
+        : `<span style="font-size:10px;color:#16a34a;"><i class="fa-solid fa-circle-check"></i> ${f.note}</span>`;
+
+    return `<div class="forecast-card${f.isToday ? '" style="border:2px solid var(--navy);' : '"'}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">
+            ${f.label}
+          </div>
+          <div style="font-size:13px;font-weight:600;color:#1e293b;">
+            ${f.date}${f.isToday ? ' <span style="font-size:10px;background:var(--navy);color:#fff;border-radius:4px;padding:1px 6px;">HÔM NAY</span>' : ''}
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:26px;font-weight:700;color:${f.pctColor};line-height:1;">${pct}%</div>
+          <div style="font-size:10px;color:#94a3b8;">công suất</div>
+        </div>
+      </div>
+
+      <div class="forecast-occ-bar">
+        <div class="forecast-occ-fill" style="width:${pct}%;background:${f.pctColor};"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+        <div style="background:#f0fdf4;border-radius:8px;padding:8px 10px;text-align:center;">
+          <div style="font-size:18px;font-weight:700;color:#16a34a;">↑ ${f.arrivals}</div>
+          <div style="font-size:10px;color:#64748b;font-weight:500;">Arrivals</div>
+        </div>
+        <div style="background:#fff1f2;border-radius:8px;padding:8px 10px;text-align:center;">
+          <div style="font-size:18px;font-weight:700;color:#ef4444;">↓ ${f.departures}</div>
+          <div style="font-size:10px;color:#64748b;font-weight:500;">Departures</div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:11px;color:#64748b;">
+          Phòng trống tối nay: <strong style="color:#1e293b;">${f.totalRooms - f.afterOcc}</strong>
+        </div>
+        ${urgencyNote}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Stats ──────────────────────────────────────────────────
+function renderStats() {
+  const cnt = s => ROOMS.filter(r => r.status === s).length;
+  document.getElementById('count-available').textContent     = cnt('AVAILABLE');
+  document.getElementById('count-booked').textContent        = cnt('BOOKED');
+  document.getElementById('count-occupied').textContent      = cnt('OCCUPIED');
+  document.getElementById('count-cleaning').textContent      = cnt('CLEANING');
+  document.getElementById('count-checkin-today').textContent = CHECKINS_TODAY.length;
+  document.getElementById('count-checkout-today').textContent= CHECKOUTS_TODAY.length;
+}
+
+// ── Room map ───────────────────────────────────────────────
+function renderRoomMap() {
+  const floors = [...new Set(ROOMS.map(r => r.floor))].sort();
+  const container = document.getElementById('room-map');
+  container.innerHTML = '';
+  const labelMap = { 1:'Tầng 1 — Standard', 2:'Tầng 2 — Superior', 3:'Tầng 3 — Deluxe', 4:'Tầng 4 — Suite' };
+  const colorMap  = { AVAILABLE:'available', BOOKED:'booked', OCCUPIED:'occupied', CLEANING:'cleaning' };
+  floors.forEach(floor => {
+    const div = document.createElement('div');
+    div.innerHTML = `
+      <div style="margin-bottom:4px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">${labelMap[floor]}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${ROOMS.filter(r=>r.floor===floor).map(r=>`
+          <div class="room-dot ${colorMap[r.status]}" title="${r.no} — ${r.type}\n${statusVN(r.status)}\n${r.price.toLocaleString('vi-VN')}₫/đêm">${r.no}</div>
+        `).join('')}
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+// ── Today lists ────────────────────────────────────────────
+function renderList(data, containerId, colorScheme) {
+  const el = document.getElementById(containerId);
+  if (!data.length) {
+    el.innerHTML = `<div class="empty-state" style="padding:20px;"><i class="fa-regular fa-calendar-xmark"></i><p>Không có lịch hôm nay</p></div>`;
+    return;
+  }
+  el.innerHTML = data.map(item => {
+    const isOverdue = item.overdue;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #f8fafc;
+        ${isOverdue ? 'background:#fff5f5;' : ''}">
+      <div style="width:34px;height:34px;border-radius:8px;background:${isOverdue?'#fee2e2':colorScheme.bg};
+          display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i class="fa-solid fa-user" style="color:${isOverdue?'#ef4444':colorScheme.icon};font-size:13px;"></i>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:600;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          ${item.name} ${isOverdue ? '<span style="font-size:10px;font-weight:700;color:#ef4444;background:#fee2e2;padding:1px 6px;border-radius:4px;margin-left:4px;">QUÁ HẠN</span>' : ''}
+        </div>
+        <div style="font-size:11px;color:#64748b;">${item.bookingCode} · Phòng: ${item.rooms.join(', ')} · ${item.guests} khách</div>
+      </div>
+      <span class="badge ${isOverdue?'badge-occupied':colorScheme.badge}">${isOverdue?'Chưa rời':colorScheme.label}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Recent bookings ────────────────────────────────────────
+function renderRecentBookings() {
+  const tbody = document.getElementById('recent-bookings');
+  tbody.innerHTML = RECENT_BOOKINGS.map(b => `
+    <tr>
+      <td><span style="font-family:monospace;font-weight:600;color:#1e3a5f;font-size:12px;">${b.code}</span></td>
+      <td><div style="font-weight:600;color:#1e293b;">${b.name}</div><div style="font-size:11px;color:#64748b;">${b.phone}</div></td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${b.rooms.map(r=>`<span style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600;">${r}</span>`).join('')}</div></td>
+      <td style="color:#374151;">${b.checkIn}</td>
+      <td style="color:#374151;">${b.checkOut}</td>
+      <td>${statusBadge(b.status)}</td>
+      <td style="color:#64748b;font-size:12px;">${b.createdAt}</td>
+      <td><a href="05-checkin.html" class="btn btn-ghost btn-sm" style="white-space:nowrap;"><i class="fa-solid fa-eye"></i> Chi tiết</a></td>
+    </tr>`).join('');
+}
+
+// ── Helpers ────────────────────────────────────────────────
+function statusVN(s) { return {AVAILABLE:'Trống',BOOKED:'Đã đặt',OCCUPIED:'Có khách',CLEANING:'Chờ dọn'}[s]||s; }
+function statusBadge(s) {
+  const m = {BOOKED:['badge-booked','Đã đặt'],CANCELLED:['badge-cancelled','Đã hủy'],OCCUPIED:['badge-occupied','Có khách']};
+  const [cls,lbl] = m[s]||['badge-booked',s];
+  return `<span class="badge ${cls}">${lbl}</span>`;
+}
+
+// ── Tab switches ───────────────────────────────────────────
+function switchOccTab(days, el) {
+  occDays = days;
+  el.closest('.card-header').querySelectorAll('.chart-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  initChartOccupancy(days);
+}
+function switchRevTab(days, el) {
+  revDays = days;
+  el.closest('.card-header').querySelectorAll('.chart-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  initChartRevenue(days);
+}
+
+// ── Clock ──────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date(), pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+function setDate() {
+  const days=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+  const months=['tháng 1','tháng 2','tháng 3','tháng 4','tháng 5','tháng 6','tháng 7','tháng 8','tháng 9','tháng 10','tháng 11','tháng 12'];
+  const d=new Date();
+  document.getElementById('today-label').textContent=`${days[d.getDay()]}, ngày ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+// ── FAB ────────────────────────────────────────────────────
+let fabOpen = false;
+function toggleFab() {
+  fabOpen = !fabOpen;
+  document.getElementById('fab-menu').style.display = fabOpen ? 'flex' : 'none';
+  document.getElementById('fab-icon').className = fabOpen ? 'fa-solid fa-xmark' : 'fa-solid fa-plus';
+  document.getElementById('fab-btn').style.transform = fabOpen ? 'rotate(45deg)' : '';
+}
+
+// ── Render all ─────────────────────────────────────────────
+function renderAll() {
+  renderStats();
+  renderKPIs();
+  renderAlerts();
+  renderForecast();
+  renderRoomMap();
+  renderList(CHECKINS_TODAY, 'checkin-list', { bg:'#ede9fe', icon:'#7c3aed', badge:'badge-not-checkin', label:'Chờ check-in' });
+  renderList(CHECKOUTS_TODAY, 'checkout-list', { bg:'#fce7f3', icon:'#be185d', badge:'badge-waiting-pay', label:'Chờ check-out' });
+  renderRecentBookings();
+  initChartRoomStatus();
+  initChartActivity();
+  initChartOccupancy(occDays);
+  initChartRevenue(revDays);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setDate(); updateClock(); setInterval(updateClock, 1000);
+  renderAll();
+});
+</script>
+</body>
+</html>

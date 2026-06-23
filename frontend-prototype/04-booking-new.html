@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tạo booking — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .step-item { display:flex; align-items:center; gap:8px; }
+    .step-circle {
+      width:28px; height:28px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:12px; font-weight:700; flex-shrink:0;
+    }
+    .step-circle.done    { background:#16a34a; color:#fff; }
+    .step-circle.active  { background:#1e3a5f; color:#fff; }
+    .step-circle.pending { background:#e2e8f0; color:#94a3b8; }
+    .step-line { flex:1; height:2px; margin:0 4px; }
+    .step-line.done { background:#16a34a; }
+    .step-line.pending { background:#e2e8f0; }
+
+    .room-summary-chip {
+      display:flex; align-items:center; justify-content:space-between;
+      background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;
+      padding:12px 14px;
+    }
+
+    .concurrency-banner {
+      background:#fef2f2; border:1px solid #fca5a5; border-radius:10px;
+      padding:14px 16px; font-size:13px; color:#b91c1c;
+      display:flex; gap:10px; align-items:flex-start;
+    }
+
+    .success-ring {
+      width:64px; height:64px; border-radius:50%;
+      background:linear-gradient(135deg,#dcfce7,#bbf7d0);
+      display:flex; align-items:center; justify-content:center; margin:0 auto 16px;
+      border:3px solid #16a34a;
+    }
+
+    .booking-code-box {
+      background:#f0fdf4; border:2px dashed #86efac;
+      border-radius:12px; padding:18px; text-align:center;
+      margin:16px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar"></aside>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <a href="03-booking-search.html" style="color:#64748b;text-decoration:none;font-size:13px;display:flex;align-items:center;gap:5px;">
+          <i class="fa-solid fa-arrow-left"></i> Quay lại
+        </a>
+        <span style="color:#e2e8f0;">|</span>
+        <div>
+          <div class="page-title" style="font-size:16px;">Tạo booking</div>
+          <div class="page-subtitle">Xác nhận thông tin và tạo đơn đặt phòng</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="page-content">
+
+      <!-- Steps -->
+      <div style="display:flex;align-items:center;margin-bottom:22px;max-width:480px;">
+        <div class="step-item">
+          <div class="step-circle done"><i class="fa-solid fa-check" style="font-size:10px;"></i></div>
+          <span style="font-size:13px;color:#16a34a;font-weight:500;">Nhập yêu cầu</span>
+        </div>
+        <div class="step-line done"></div>
+        <div class="step-item">
+          <div class="step-circle done"><i class="fa-solid fa-check" style="font-size:10px;"></i></div>
+          <span style="font-size:13px;color:#16a34a;font-weight:500;">Chọn phòng</span>
+        </div>
+        <div class="step-line done"></div>
+        <div class="step-item">
+          <div class="step-circle active">3</div>
+          <span style="font-size:13px;font-weight:700;color:#1e3a5f;">Tạo booking</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start;">
+
+        <!-- LEFT: Form -->
+        <div style="display:flex;flex-direction:column;gap:18px;">
+
+          <!-- Concurrency error (ERR-04.2: BR-04.2) -->
+          <div id="err-concurrency" style="display:none;" class="concurrency-banner">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:18px;margin-top:1px;"></i>
+            <div>
+              <div style="font-weight:700;margin-bottom:3px;">Phòng vừa bị đặt bởi người khác</div>
+              <div id="err-concurrency-text">Phòng <strong>101</strong> vừa được đặt bởi người khác. Vui lòng quay lại chọn phòng khác.</div>
+              <a href="03-booking-search.html" style="display:inline-block;margin-top:8px;" class="btn btn-danger btn-sm">
+                <i class="fa-solid fa-rotate-left"></i> Chọn lại phòng
+              </a>
+            </div>
+          </div>
+
+          <!-- Khách đại diện (AC-04.1) -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-user-tie" style="color:#c9a84c;margin-right:6px;"></i>Khách đại diện</h3>
+              <span style="font-size:11px;color:#94a3b8;">Người liên hệ chính của đoàn</span>
+            </div>
+            <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Họ và tên <span class="req">*</span></label>
+                <input type="text" id="rep-name" class="form-control" placeholder="Nguyễn Văn A" />
+                <p class="form-error" id="err-rep-name">Vui lòng nhập tên khách đại diện</p>
+              </div>
+
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Số điện thoại <span class="req">*</span></label>
+                <div style="position:relative;">
+                  <span style="position:absolute;inset-y:0;left:0;display:flex;align-items:center;padding-left:10px;color:#94a3b8;pointer-events:none;">
+                    <i class="fa-solid fa-phone" style="font-size:12px;"></i>
+                  </span>
+                  <input type="tel" id="rep-phone" class="form-control" style="padding-left:32px;" placeholder="0901234567" />
+                </div>
+                <p class="form-error" id="err-rep-phone">Vui lòng nhập số điện thoại</p>
+              </div>
+
+              <div class="form-group" style="margin-bottom:0;grid-column:1/-1;">
+                <label class="form-label">Ghi chú <span style="color:#94a3b8;font-weight:400;">(tùy chọn)</span></label>
+                <textarea id="rep-note" class="form-control" rows="2"
+                          placeholder="Yêu cầu đặc biệt, ví dụ: phòng tầng cao, hướng biển..."></textarea>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Đặt cọc (AC-04.3: optional) -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-coins" style="color:#c9a84c;margin-right:6px;"></i>Đặt cọc</h3>
+              <span style="font-size:11px;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;
+                           padding:2px 8px;border-radius:99px;font-weight:600;">Không bắt buộc</span>
+            </div>
+            <div class="card-body">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Số tiền cọc (VNĐ)</label>
+                  <div style="position:relative;">
+                    <input type="number" id="deposit" class="form-control"
+                           style="padding-right:36px;" min="0" placeholder="0" />
+                    <span style="position:absolute;inset-y:0;right:0;display:flex;align-items:center;
+                                 padding-right:10px;color:#94a3b8;font-size:12px;pointer-events:none;">₫</span>
+                  </div>
+                  <p style="font-size:11px;color:#64748b;margin-top:4px;">
+                    <i class="fa-solid fa-circle-info" style="margin-right:3px;"></i>Để trống nếu không nhận cọc
+                  </p>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Phương thức nhận cọc</label>
+                  <select id="deposit-method" class="form-control">
+                    <option value="">— Chọn phương thức —</option>
+                    <option value="CASH">Tiền mặt</option>
+                    <option value="BANK_TRANSFER">Chuyển khoản</option>
+                  </select>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT: Summary -->
+        <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:16px;">
+
+          <!-- Booking summary card -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-receipt" style="color:#c9a84c;margin-right:6px;"></i>Tóm tắt đặt phòng</h3>
+            </div>
+            <div class="card-body" style="padding-top:12px;">
+
+              <!-- Dates -->
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+                <div style="background:#f8fafc;border-radius:8px;padding:10px 12px;">
+                  <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Check-in</div>
+                  <div style="font-size:14px;font-weight:700;color:#1e3a5f;" id="summary-checkin">—</div>
+                </div>
+                <div style="background:#f8fafc;border-radius:8px;padding:10px 12px;">
+                  <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Check-out</div>
+                  <div style="font-size:14px;font-weight:700;color:#1e3a5f;" id="summary-checkout">—</div>
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;
+                          background:#eff6ff;border-radius:8px;padding:8px 12px;margin-bottom:14px;">
+                <span style="font-size:13px;color:#1d4ed8;font-weight:600;">
+                  <i class="fa-solid fa-moon" style="margin-right:5px;"></i>Số đêm lưu trú
+                </span>
+                <span style="font-size:16px;font-weight:800;color:#1d4ed8;" id="summary-nights">—</span>
+              </div>
+
+              <!-- Selected rooms -->
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+                          color:#64748b;margin-bottom:8px;">Phòng đã chọn</div>
+
+              <!-- ERR-04.1: no room selected -->
+              <div id="no-room-error" style="display:none;background:#fef2f2;border:1px solid #fca5a5;
+                   border-radius:8px;padding:12px;font-size:13px;color:#b91c1c;text-align:center;margin-bottom:10px;">
+                <i class="fa-solid fa-triangle-exclamation" style="margin-right:5px;"></i>Chưa chọn phòng nào
+              </div>
+
+              <div id="rooms-summary" style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;"></div>
+
+              <div class="divider"></div>
+
+              <!-- Cost breakdown -->
+              <div id="cost-breakdown" style="display:flex;flex-direction:column;gap:6px;font-size:13px;margin-bottom:14px;">
+              </div>
+
+              <!-- Confirm button -->
+              <button id="btn-confirm" onclick="submitBooking()" class="btn btn-success btn-lg" style="width:100%;">
+                <i class="fa-solid fa-circle-check"></i> Xác nhận tạo booking
+              </button>
+
+              <p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:8px;">
+                <i class="fa-solid fa-lock" style="margin-right:3px;"></i>Phòng sẽ được giữ ngay sau khi xác nhận
+              </p>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div>
+</div>
+
+<!-- ── Success modal ──────────────────────────────────────── -->
+<div id="modal-success" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:440px;text-align:center;">
+    <div style="padding:32px 32px 24px;">
+
+      <div class="success-ring">
+        <i class="fa-solid fa-check" style="font-size:26px;color:#16a34a;"></i>
+      </div>
+
+      <h2 style="font-size:20px;font-weight:700;color:#1e293b;margin-bottom:6px;">Đặt phòng thành công!</h2>
+      <p style="font-size:13px;color:#64748b;margin-bottom:0;">Booking đã được tạo. Phòng đã được giữ cho khách.</p>
+
+      <div class="booking-code-box">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Mã Booking</div>
+        <div style="font-size:24px;font-weight:800;font-family:monospace;color:#1e3a5f;letter-spacing:.04em;" id="booking-code-display">—</div>
+      </div>
+
+      <div id="success-details" style="text-align:left;background:#f8fafc;border-radius:10px;
+           padding:14px;font-size:13px;margin-bottom:20px;"></div>
+
+      <div style="display:flex;gap:10px;">
+        <a href="05-checkin.html" class="btn btn-primary" style="flex:1;justify-content:center;">
+          <i class="fa-solid fa-right-to-bracket"></i> Check-in ngay
+        </a>
+        <a href="04-booking-list.html" class="btn btn-ghost" style="flex:1;justify-content:center;">
+          <i class="fa-solid fa-list"></i> Xem danh sách
+        </a>
+      </div>
+      <a href="03-booking-search.html" style="display:block;margin-top:12px;font-size:13px;color:#64748b;text-decoration:none;">
+        + Tạo booking mới khác
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Concurrency simulation modal -->
+<div id="modal-conflict" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:400px;">
+    <div style="padding:28px;text-align:center;">
+      <div style="width:56px;height:56px;border-radius:50%;background:#fee2e2;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size:24px;color:#ef4444;"></i>
+      </div>
+      <h3 style="font-size:17px;font-weight:700;color:#1e293b;margin-bottom:8px;">Xung đột đặt phòng!</h3>
+      <p style="font-size:13px;color:#64748b;margin-bottom:20px;" id="conflict-msg">
+        Phòng <strong>303</strong> vừa được đặt bởi người khác. Vui lòng chọn lại phòng.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <a href="03-booking-search.html" class="btn btn-danger">
+          <i class="fa-solid fa-rotate-left"></i> Chọn lại phòng
+        </a>
+        <button onclick="document.getElementById('modal-conflict').classList.add('hidden')" class="btn btn-ghost">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Scripts ──────────────────────────────────────────── -->
+<script>window.ACTIVE_PAGE = 'booking-new';</script>
+<script src="shared/nav.js"></script>
+<script>
+// ── Load from sessionStorage ───────────────────────────────
+let selectedRooms = [];
+let searchParams  = {};
+
+document.addEventListener('DOMContentLoaded', () => {
+  selectedRooms = JSON.parse(sessionStorage.getItem('booking_rooms') || '[]');
+  searchParams  = JSON.parse(sessionStorage.getItem('booking_search') || '{}');
+
+  // Demo fallback if opened directly
+  if (!selectedRooms.length) {
+    selectedRooms = [
+      { no:'303', type:'Deluxe', floor:3, price:1000000, max:3 },
+      { no:'304', type:'Deluxe', floor:3, price:1000000, max:3 },
+    ];
+    searchParams = { checkIn:'2026-06-23', checkOut:'2026-06-26', nights:3, numGuests:4 };
+  }
+
+  renderSummary();
+});
+
+// ── Render summary ─────────────────────────────────────────
+function renderSummary() {
+  const { checkIn, checkOut, nights=1 } = searchParams;
+  const fmtDate = s => s ? new Date(s).toLocaleDateString('vi-VN') : '—';
+
+  document.getElementById('summary-checkin').textContent  = fmtDate(checkIn);
+  document.getElementById('summary-checkout').textContent = fmtDate(checkOut);
+  document.getElementById('summary-nights').textContent   = nights + ' đêm';
+
+  // Rooms list
+  const roomsEl = document.getElementById('rooms-summary');
+  if (!selectedRooms.length) {
+    document.getElementById('no-room-error').style.display = 'block';
+    roomsEl.innerHTML = '';
+  } else {
+    document.getElementById('no-room-error').style.display = 'none';
+    roomsEl.innerHTML = selectedRooms.map(r => `
+      <div class="room-summary-chip">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-family:monospace;font-weight:800;color:#1e3a5f;font-size:16px;">${r.no}</span>
+          <div>
+            <div style="font-size:12px;font-weight:600;color:#374151;">${r.type}</div>
+            <div style="font-size:11px;color:#64748b;">Tầng ${r.floor} · ${r.max} người</div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:13px;font-weight:700;color:#1e3a5f;">${r.price.toLocaleString('vi-VN')}₫</div>
+          <div style="font-size:10px;color:#94a3b8;">/ đêm</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Cost breakdown (AC-15.1 preview)
+  const bd = document.getElementById('cost-breakdown');
+  const roomTotal = selectedRooms.reduce((s,r) => s + r.price * nights, 0);
+  bd.innerHTML = `
+    <div style="display:flex;justify-content:space-between;color:#64748b;">
+      <span>Tiền phòng (${nights} đêm)</span>
+      <span style="font-weight:500;color:#374151;">${roomTotal.toLocaleString('vi-VN')}₫</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;color:#64748b;">
+      <span>Dịch vụ phát sinh</span>
+      <span style="color:#94a3b8;">Tính khi check-out</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;
+                color:#1e3a5f;border-top:1px solid #e2e8f0;padding-top:8px;margin-top:4px;">
+      <span>Dự kiến tổng cộng</span>
+      <span>${roomTotal.toLocaleString('vi-VN')}₫</span>
+    </div>
+  `;
+}
+
+// ── Validate booking form ──────────────────────────────────
+function validate() {
+  let ok = true;
+  // ERR-04.1
+  if (!selectedRooms.length) {
+    document.getElementById('no-room-error').style.display = 'block';
+    ok = false;
+  }
+  const name  = document.getElementById('rep-name').value.trim();
+  const phone = document.getElementById('rep-phone').value.trim();
+  if (!name)  { showFErr('rep-name',  'Vui lòng nhập tên khách đại diện'); ok=false; }
+  if (!phone) { showFErr('rep-phone', 'Vui lòng nhập số điện thoại');      ok=false; }
+  return ok;
+}
+
+function showFErr(id, msg) {
+  document.getElementById('err-' + id).textContent = msg;
+  document.getElementById('err-' + id).classList.add('show');
+  document.getElementById(id).classList.add('error');
+}
+
+['rep-name','rep-phone'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    document.getElementById('err-' + id).classList.remove('show');
+    document.getElementById(id).classList.remove('error');
+  });
+});
+
+// ── Submit booking (US-04) ─────────────────────────────────
+let submitCount = 0;
+function submitBooking() {
+  if (!validate()) return;
+  submitCount++;
+
+  const btn = document.getElementById('btn-confirm');
+  btn.disabled = true;
+  btn.innerHTML = '<span style="display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;"></span> Đang xử lý...';
+
+  setTimeout(() => {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Xác nhận tạo booking';
+
+    // Simulate concurrency error on 2nd submit (AC-04.4 / ERR-04.2)
+    if (submitCount === 2 && selectedRooms.length) {
+      const conflictRoom = selectedRooms[0].no;
+      document.getElementById('conflict-msg').innerHTML =
+        `Phòng <strong>${conflictRoom}</strong> vừa được đặt bởi người khác. Vui lòng quay lại chọn phòng khác.`;
+      document.getElementById('modal-conflict').classList.remove('hidden');
+      return;
+    }
+
+    showSuccess();
+  }, 1200);
+}
+
+// ── Show success ───────────────────────────────────────────
+function showSuccess() {
+  // Generate booking code (Section 5 of SA)
+  const today = new Date();
+  const ymd = today.getFullYear().toString() +
+    String(today.getMonth()+1).padStart(2,'0') +
+    String(today.getDate()).padStart(2,'0');
+  const seq = String(Math.floor(Math.random()*40)+45).padStart(4,'0');
+  const code = `BK-${ymd}-${seq}`;
+
+  document.getElementById('booking-code-display').textContent = code;
+
+  const name  = document.getElementById('rep-name').value;
+  const phone = document.getElementById('rep-phone').value;
+  const dep   = parseInt(document.getElementById('deposit').value) || 0;
+  const { checkIn, checkOut, nights=1 } = searchParams;
+  const roomTotal = selectedRooms.reduce((s,r) => s + r.price * nights, 0);
+
+  document.getElementById('success-details').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:7px;">
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:#64748b;">Khách đại diện</span>
+        <span style="font-weight:600;color:#1e293b;">${name} · ${phone}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:#64748b;">Phòng</span>
+        <span style="font-weight:600;color:#1e293b;">${selectedRooms.map(r=>r.no).join(', ')}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:#64748b;">Thời gian</span>
+        <span style="font-weight:600;color:#1e293b;">
+          ${checkIn ? new Date(checkIn).toLocaleDateString('vi-VN') : '—'} →
+          ${checkOut ? new Date(checkOut).toLocaleDateString('vi-VN') : '—'}
+        </span>
+      </div>
+      ${dep ? `
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:#64748b;">Đặt cọc</span>
+        <span style="font-weight:600;color:#16a34a;">${dep.toLocaleString('vi-VN')}₫</span>
+      </div>` : ''}
+      <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:7px;margin-top:3px;">
+        <span style="font-weight:600;color:#1e293b;">Dự kiến tổng</span>
+        <span style="font-weight:700;color:#1e3a5f;font-size:14px;">${roomTotal.toLocaleString('vi-VN')}₫</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="color:#64748b;">Trạng thái</span>
+        <span class="badge badge-booked">Đã đặt (BOOKED)</span>
+      </div>
+    </div>
+  `;
+
+  // Save to sessionStorage for checkin page
+  sessionStorage.setItem('last_booking', JSON.stringify({
+    code, name, phone, rooms: selectedRooms, checkIn, checkOut, nights, deposit: dep
+  }));
+
+  document.getElementById('modal-success').classList.remove('hidden');
+}
+
+// spin keyframe
+const style = document.createElement('style');
+style.textContent = '@keyframes spin { to { transform:rotate(360deg); } }';
+document.head.appendChild(style);
+</script>
+</body>
+</html>

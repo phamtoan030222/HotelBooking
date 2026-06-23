@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo cáo lưu trú — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .filter-chip {
+      padding: 5px 12px; border-radius: 9999px; font-size: 12px; font-weight: 500;
+      border: 1px solid #e2e8f0; background: #fff; cursor: pointer; transition: all .15s;
+    }
+    .filter-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .report-card {
+      border-top: 3px solid;
+      padding: 14px 18px;
+    }
+    .export-format {
+      border: 2px solid #e2e8f0; border-radius: 10px; padding: 14px 18px;
+      cursor: pointer; transition: all .15s; display: flex; align-items: center; gap: 12px;
+    }
+    .export-format.selected { border-color: var(--navy); background: #f0f4fa; }
+    .export-format:hover:not(.selected) { border-color: #94a3b8; }
+    #reportTable tr:hover td { background: #f8fafc; }
+    .night-cell { font-size: 11px; background: #eff6ff; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = 'reports';</script>
+<script src="shared/nav.js"></script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-chart-bar" style="color:var(--navy);font-size:18px;"></i>
+        <span style="font-weight:600;font-size:16px;color:var(--navy);">Báo cáo lưu trú</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" onclick="openExport()" style="font-size:13px;">
+          <i class="fa-solid fa-download"></i> Xuất báo cáo
+        </button>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content-scroll" style="flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Stats row -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+        <div class="card report-card" style="border-color:#6366f1;">
+          <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">TỔNG KHÁCH LƯU TRÚ</div>
+          <div style="font-size:24px;font-weight:700;color:#6366f1;" id="stat-total-guests">0</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">theo bộ lọc hiện tại</div>
+        </div>
+        <div class="card report-card" style="border-color:#0ea5e9;">
+          <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">SỐ PHÒNG</div>
+          <div style="font-size:24px;font-weight:700;color:#0ea5e9;" id="stat-rooms">0</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">phòng có khách</div>
+        </div>
+        <div class="card report-card" style="border-color:#10b981;">
+          <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">SỐ ĐOÀN</div>
+          <div style="font-size:24px;font-weight:700;color:#10b981;" id="stat-groups">0</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">đoàn lưu trú</div>
+        </div>
+        <div class="card report-card" style="border-color:#f59e0b;">
+          <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">NƯỚC NGOÀI</div>
+          <div style="font-size:24px;font-weight:700;color:#f59e0b;" id="stat-foreign">0</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">khách nước ngoài</div>
+        </div>
+      </div>
+
+      <!-- Filters panel -->
+      <div class="card" style="padding:16px 20px;">
+        <div style="font-size:12px;font-weight:700;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px;">
+          <i class="fa-solid fa-sliders"></i> Bộ lọc báo cáo
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;">
+
+          <!-- Report type (US-21 date range) -->
+          <div>
+            <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Loại báo cáo</label>
+            <div style="display:flex;gap:6px;">
+              <button class="filter-chip active" data-rtype="overnight" onclick="setReportType('overnight',this)">
+                <i class="fa-solid fa-moon"></i> Qua đêm
+              </button>
+              <button class="filter-chip" data-rtype="checkin" onclick="setReportType('checkin',this)">
+                <i class="fa-solid fa-right-to-bracket"></i> Check-in ngày
+              </button>
+              <button class="filter-chip" data-rtype="checkout" onclick="setReportType('checkout',this)">
+                <i class="fa-solid fa-right-from-bracket"></i> Check-out ngày
+              </button>
+            </div>
+          </div>
+
+          <!-- Date -->
+          <div>
+            <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;" id="dateLabel">Ngày lưu trú</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="date" id="filterDate" value="2026-06-23" onchange="applyFilters()"
+                style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" />
+              <span style="font-size:13px;color:#94a3b8;" id="dateRangeSep" style="display:none;">→</span>
+              <input type="date" id="filterDateEnd" value="2026-06-23" onchange="applyFilters()"
+                style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;display:none;" id="filterDateEnd" />
+            </div>
+          </div>
+
+          <!-- Room filter -->
+          <div>
+            <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Phòng</label>
+            <select id="filterRoom" onchange="applyFilters()"
+              style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;min-width:100px;">
+              <option value="">Tất cả</option>
+              <option>101</option><option>102</option><option>103</option><option>104</option>
+              <option>201</option><option>202</option><option>203</option><option>204</option>
+              <option>301</option><option>302</option><option>303</option><option>304</option>
+              <option>305</option><option>401</option><option>402</option><option>403</option>
+            </select>
+          </div>
+
+          <!-- Group filter -->
+          <div>
+            <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Đoàn lưu trú</label>
+            <select id="filterGroup" onchange="applyFilters()"
+              style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;min-width:160px;">
+              <option value="">Tất cả</option>
+            </select>
+          </div>
+
+          <!-- Nationality filter -->
+          <div>
+            <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Quốc tịch</label>
+            <select id="filterNationality" onchange="applyFilters()"
+              style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;">
+              <option value="">Tất cả</option>
+              <option value="VN">Việt Nam</option>
+              <option value="FOREIGN">Nước ngoài</option>
+            </select>
+          </div>
+
+          <!-- Search -->
+          <div style="flex:1;min-width:200px;">
+            <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px;">Tìm kiếm</label>
+            <div style="position:relative;">
+              <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:12px;"></i>
+              <input type="text" id="searchInput" placeholder="Họ tên, số CCCD/hộ chiếu..."
+                oninput="applyFilters()"
+                style="width:100%;padding:7px 12px 7px 30px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" />
+            </div>
+          </div>
+
+          <button class="btn btn-outline" onclick="resetFilters()" style="font-size:13px;align-self:flex-end;">
+            <i class="fa-solid fa-rotate-left"></i> Đặt lại
+          </button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:14px 20px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:14px;font-weight:600;color:var(--navy);">
+            <i class="fa-solid fa-users"></i> Danh sách khách lưu trú
+          </div>
+          <div style="font-size:12px;color:#94a3b8;" id="tableTitle">Khách qua đêm ngày 23/06/2026</div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" style="width:100%;min-width:900px;">
+            <thead>
+              <tr>
+                <th style="width:32px;">#</th>
+                <th>Họ và tên</th>
+                <th>Ngày sinh</th>
+                <th>Số CCCD / Hộ chiếu</th>
+                <th>Quốc tịch</th>
+                <th>Phòng</th>
+                <th>Đoàn lưu trú</th>
+                <th>Mã booking</th>
+                <th>Check-in</th>
+                <th>Check-out</th>
+                <th style="text-align:center;">Đêm</th>
+              </tr>
+            </thead>
+            <tbody id="reportTableBody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" style="display:none;padding:48px;text-align:center;color:#94a3b8;">
+          <i class="fa-solid fa-users-slash" style="font-size:36px;margin-bottom:12px;opacity:.3;display:block;"></i>
+          Không có khách nào trong khoảng thời gian này
+        </div>
+        <!-- Pagination -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #f1f5f9;">
+          <span style="font-size:13px;color:#64748b;" id="paginationInfo"></span>
+          <div style="display:flex;gap:4px;" id="paginationBtns"></div>
+        </div>
+      </div>
+
+    </div><!-- /content-scroll -->
+  </div>
+</div>
+
+<!-- Export Modal (US-22) -->
+<div id="exportModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:500px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title"><i class="fa-solid fa-file-export" style="color:var(--gold);"></i> Xuất báo cáo lưu trú</h3>
+      <button onclick="closeExport()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="background:#f8fafc;border-radius:8px;padding:12px 14px;margin-bottom:16px;border:1px solid #e2e8f0;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:#64748b;">Ngày báo cáo:</span>
+          <span style="font-weight:600;" id="export-date-label">23/06/2026</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:#64748b;">Số khách:</span>
+          <span style="font-weight:600;" id="export-guest-count">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:#64748b;">Tên file:</span>
+          <span style="font-weight:600;color:var(--navy);" id="export-filename">luutru_2026-06-23.pdf</span>
+        </div>
+      </div>
+
+      <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:10px;">Chọn định dạng xuất:</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div class="export-format selected" id="fmt-pdf" onclick="selectFormat('pdf')">
+          <i class="fa-solid fa-file-pdf" style="font-size:24px;color:#ef4444;"></i>
+          <div>
+            <div style="font-size:14px;font-weight:600;">PDF</div>
+            <div style="font-size:11px;color:#64748b;">Phù hợp in ấn, gửi email</div>
+          </div>
+        </div>
+        <div class="export-format" id="fmt-xlsx" onclick="selectFormat('xlsx')">
+          <i class="fa-solid fa-file-excel" style="font-size:24px;color:#16a34a;"></i>
+          <div>
+            <div style="font-size:14px;font-weight:600;">Excel (.xlsx)</div>
+            <div style="font-size:11px;color:#64748b;">Dễ chỉnh sửa, phân tích</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columns to include -->
+      <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:8px;">Cột xuất ra:</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked disabled /> Họ tên
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked disabled /> Phòng
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked /> Ngày sinh
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked /> Đoàn lưu trú
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked disabled /> Số CCCD / Hộ chiếu
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked /> Mã booking
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked /> Quốc tịch
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" checked /> Ngày check-in/out
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeExport()">Hủy</button>
+      <button class="btn btn-primary" onclick="confirmExport()">
+        <i class="fa-solid fa-download"></i> Xuất file
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:#1e293b;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .3s;">
+  <i class="fa-solid fa-check-circle" style="color:#22c55e;"></i>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ── Helpers ───────────────────────────────────────────────────
+function fmtDate(d) {
+  return d.toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function isoDate(d) { return d.toISOString().slice(0,10); }
+function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+function diffDays(a, b) { return Math.round((b - a) / 86400000); }
+
+// ── Mock data — 30 guests across several stay groups ──────────
+const TODAY = new Date('2026-06-23');
+
+const STAY_GROUPS = [
+  { id: 'STG-20260620-001', booking: 'BK-20260618-0051', checkin: new Date('2026-06-20'), checkout: new Date('2026-06-25') },
+  { id: 'STG-20260621-002', booking: 'BK-20260619-0055', checkin: new Date('2026-06-21'), checkout: new Date('2026-06-24') },
+  { id: 'STG-20260622-003', booking: 'BK-20260620-0060', checkin: new Date('2026-06-22'), checkout: new Date('2026-06-27') },
+  { id: 'STG-20260623-004', booking: 'BK-20260621-0063', checkin: new Date('2026-06-23'), checkout: new Date('2026-06-26') },
+  { id: 'STG-20260615-005', booking: 'BK-20260613-0041', checkin: new Date('2026-06-15'), checkout: new Date('2026-06-24') },
+  { id: 'STG-20260622-006', booking: 'BK-20260620-0062', checkin: new Date('2026-06-22'), checkout: new Date('2026-06-25') },
+];
+
+const GUESTS = [
+  // STG-001 — 5 guests, rooms 201,202
+  { name: 'Trần Minh Hoàng',    dob: '1988-04-12', doc: '079088012345', nat: 'VN', room: '201', groupIdx: 0 },
+  { name: 'Trần Thị Mai',        dob: '1990-07-23', doc: '079090067891', nat: 'VN', room: '201', groupIdx: 0 },
+  { name: 'Nguyễn Văn Tuấn',    dob: '1975-11-05', doc: '024075032108', nat: 'VN', room: '202', groupIdx: 0 },
+  { name: 'Nguyễn Thu Hương',   dob: '1978-02-14', doc: '024078089234', nat: 'VN', room: '202', groupIdx: 0 },
+  { name: 'Trần Bảo Long',      dob: '2015-09-30', doc: '079015099001', nat: 'VN', room: '202', groupIdx: 0 },
+
+  // STG-002 — 3 guests, room 305
+  { name: 'Lê Văn Đức',          dob: '1982-06-18', doc: '001082043211', nat: 'VN', room: '305', groupIdx: 1 },
+  { name: 'Lê Thị Bình',        dob: '1985-03-27', doc: '001085012098', nat: 'VN', room: '305', groupIdx: 1 },
+  { name: 'Lê Minh Khôi',       dob: '2010-12-01', doc: '001010087654', nat: 'VN', room: '305', groupIdx: 1 },
+
+  // STG-003 — 4 guests, rooms 101,102 (foreign)
+  { name: 'James Mitchell',     dob: '1979-08-15', doc: 'A12345678',     nat: 'FOREIGN', room: '101', groupIdx: 2 },
+  { name: 'Sarah Mitchell',     dob: '1981-04-22', doc: 'A12345679',     nat: 'FOREIGN', room: '101', groupIdx: 2 },
+  { name: 'Phạm Quốc Dũng',    dob: '1991-01-09', doc: '025091034567',  nat: 'VN',      room: '102', groupIdx: 2 },
+  { name: 'Phạm Thị Oanh',     dob: '1993-05-17', doc: '025093078902',  nat: 'VN',      room: '102', groupIdx: 2 },
+
+  // STG-004 — 2 guests, room 401
+  { name: 'Hoàng Văn Bình',    dob: '1969-12-25', doc: '038069011234', nat: 'VN', room: '401', groupIdx: 3 },
+  { name: 'Hoàng Ngọc Ánh',   dob: '1972-07-08', doc: '038072056789', nat: 'VN', room: '401', groupIdx: 3 },
+
+  // STG-005 — 6 guests, rooms 203,204,301
+  { name: 'Vũ Thị Hoa',         dob: '1986-10-11', doc: '056086023456', nat: 'VN', room: '203', groupIdx: 4 },
+  { name: 'Vũ Đình Thắng',      dob: '1984-03-30', doc: '056084091122', nat: 'VN', room: '203', groupIdx: 4 },
+  { name: 'Đặng Quang Hải',    dob: '1995-07-14', doc: '051095034561', nat: 'VN', room: '204', groupIdx: 4 },
+  { name: 'Đặng Ngọc Linh',    dob: '1998-11-29', doc: '051098078234', nat: 'VN', room: '204', groupIdx: 4 },
+  { name: 'Hiroshi Tanaka',     dob: '1977-02-05', doc: 'TK9876543',    nat: 'FOREIGN', room: '301', groupIdx: 4 },
+  { name: 'Yuki Tanaka',        dob: '1980-09-18', doc: 'TK9876544',    nat: 'FOREIGN', room: '301', groupIdx: 4 },
+
+  // STG-006 — 4 guests, rooms 103,104
+  { name: 'Bùi Thanh Tùng',    dob: '1993-04-22', doc: '048093012777', nat: 'VN', room: '103', groupIdx: 5 },
+  { name: 'Bùi Thị Thu',       dob: '1995-08-14', doc: '048095067890', nat: 'VN', room: '103', groupIdx: 5 },
+  { name: 'Phan Văn Kiên',     dob: '1988-01-30', doc: '070088023451', nat: 'VN', room: '104', groupIdx: 5 },
+  { name: 'Phan Hoài Thương',  dob: '1990-06-03', doc: '070090089012', nat: 'VN', room: '104', groupIdx: 5 },
+
+  // Extras — not overnight on 23/06 (checked in 24/06)
+  { name: 'Lý Thị Kim Ngân',   dob: '2000-01-15', doc: '079000034512', nat: 'VN', room: '302', groupIdx: 3, checkin: new Date('2026-06-24'), checkout: new Date('2026-06-27') },
+  { name: 'Maria Santos',       dob: '1990-03-20', doc: 'ES123456A',    nat: 'FOREIGN', room: '402', groupIdx: 1, checkin: new Date('2026-06-24'), checkout: new Date('2026-06-26') },
+  { name: 'Trương Minh Khải',  dob: '1985-09-05', doc: '079085045678', nat: 'VN', room: '403', groupIdx: 2, checkin: new Date('2026-06-25'), checkout: new Date('2026-06-28') },
+  { name: 'Chen Wei',           dob: '1982-11-12', doc: 'CN99887766',   nat: 'FOREIGN', room: '303', groupIdx: 5, checkin: new Date('2026-06-25'), checkout: new Date('2026-06-27') },
+  { name: 'Ngô Thị Quỳnh',    dob: '1997-07-22', doc: '046097056123', nat: 'VN', room: '304', groupIdx: 4, checkin: new Date('2026-06-25'), checkout: new Date('2026-06-29') },
+  { name: 'David Park',         dob: '1975-04-08', doc: 'KR77665544',   nat: 'FOREIGN', room: '402', groupIdx: 0, checkin: new Date('2026-06-26'), checkout: new Date('2026-06-30') },
+];
+
+// Normalize guests — fill in checkin/checkout from group if not overridden
+const ENRICHED = GUESTS.map((g, i) => {
+  const grp = STAY_GROUPS[g.groupIdx];
+  return {
+    ...g,
+    checkin: g.checkin || grp.checkin,
+    checkout: g.checkout || grp.checkout,
+    booking: grp.booking,
+    group: grp.id,
+  };
+});
+
+// Populate group dropdown
+const groupSelect = document.getElementById('filterGroup');
+STAY_GROUPS.forEach(g => {
+  const opt = document.createElement('option');
+  opt.value = g.id;
+  opt.textContent = g.id;
+  groupSelect.appendChild(opt);
+});
+
+// ── State ─────────────────────────────────────────────────────
+let currentPage = 1;
+const PAGE_SIZE = 20;
+let reportType = 'overnight';
+let exportFormat = 'pdf';
+
+// ── Filter logic ──────────────────────────────────────────────
+function isOvernight(g, date) {
+  // Guest slept at hotel on 'date' night = checkin <= date < checkout
+  const d = new Date(date);
+  return g.checkin <= d && d < g.checkout;
+}
+function isCheckinDay(g, date) {
+  return isoDate(g.checkin) === date;
+}
+function isCheckoutDay(g, date) {
+  return isoDate(g.checkout) === date;
+}
+
+function getFiltered() {
+  const date = document.getElementById('filterDate').value;
+  const room = document.getElementById('filterRoom').value;
+  const group = document.getElementById('filterGroup').value;
+  const nat = document.getElementById('filterNationality').value;
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+  return ENRICHED.filter(g => {
+    if (reportType === 'overnight' && !isOvernight(g, date)) return false;
+    if (reportType === 'checkin'   && !isCheckinDay(g, date)) return false;
+    if (reportType === 'checkout'  && !isCheckoutDay(g, date)) return false;
+    if (room && g.room !== room) return false;
+    if (group && g.group !== group) return false;
+    if (nat && g.nat !== nat) return false;
+    if (q && !g.name.toLowerCase().includes(q) && !g.doc.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+// ── Render ─────────────────────────────────────────────────────
+function applyFilters() {
+  currentPage = 1;
+  render();
+}
+
+function render() {
+  const filtered = getFiltered();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  const slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const tbody = document.getElementById('reportTableBody');
+  const empty = document.getElementById('emptyState');
+
+  // update stats
+  const rooms = new Set(filtered.map(g => g.room));
+  const groups = new Set(filtered.map(g => g.group));
+  const foreign = filtered.filter(g => g.nat === 'FOREIGN').length;
+  document.getElementById('stat-total-guests').textContent = filtered.length;
+  document.getElementById('stat-rooms').textContent = rooms.size;
+  document.getElementById('stat-groups').textContent = groups.size;
+  document.getElementById('stat-foreign').textContent = foreign;
+
+  // update title
+  const date = document.getElementById('filterDate').value;
+  const dateFmt = new Date(date).toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+  const titles = { overnight: `Khách qua đêm ngày ${dateFmt}`, checkin: `Check-in ngày ${dateFmt}`, checkout: `Check-out ngày ${dateFmt}` };
+  document.getElementById('tableTitle').textContent = titles[reportType];
+
+  if (slice.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    document.getElementById('paginationInfo').textContent = '';
+    document.getElementById('paginationBtns').innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  tbody.innerHTML = slice.map((g, i) => {
+    const nights = diffDays(g.checkin, g.checkout);
+    const natBadge = g.nat === 'FOREIGN'
+      ? `<span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;">Nước ngoài</span>`
+      : `<span style="background:#f0fdf4;color:#166534;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;">Việt Nam</span>`;
+    const dobFmt = new Date(g.dob).toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+
+    return `<tr>
+      <td style="font-size:12px;color:#94a3b8;text-align:center;">${startIdx + i + 1}</td>
+      <td>
+        <div style="font-size:13px;font-weight:500;">${g.name}</div>
+      </td>
+      <td style="font-size:12px;">${dobFmt}</td>
+      <td style="font-size:12px;font-family:monospace;">${g.doc}</td>
+      <td>${natBadge}</td>
+      <td style="font-size:13px;font-weight:600;color:var(--navy);">Phòng ${g.room}</td>
+      <td style="font-size:11px;color:#6366f1;">${g.group}</td>
+      <td style="font-size:11px;color:#64748b;">${g.booking}</td>
+      <td style="font-size:12px;">${fmtDate(g.checkin)}</td>
+      <td style="font-size:12px;">${fmtDate(g.checkout)}</td>
+      <td style="text-align:center;"><span class="night-cell">${nights} đêm</span></td>
+    </tr>`;
+  }).join('');
+
+  // pagination
+  const info = document.getElementById('paginationInfo');
+  const btns = document.getElementById('paginationBtns');
+  const start = (currentPage - 1) * PAGE_SIZE + 1;
+  const end = Math.min(currentPage * PAGE_SIZE, filtered.length);
+  info.textContent = `Hiển thị ${start}–${end} / ${filtered.length} khách`;
+
+  let pages = '';
+  if (totalPages <= 10) {
+    for (let p = 1; p <= totalPages; p++) {
+      pages += pageBtn(p);
+    }
+  } else {
+    pages += pageBtn(1);
+    if (currentPage > 3) pages += `<span style="padding:0 4px;color:#94a3b8;">…</span>`;
+    for (let p = Math.max(2, currentPage - 1); p <= Math.min(totalPages - 1, currentPage + 1); p++) {
+      pages += pageBtn(p);
+    }
+    if (currentPage < totalPages - 2) pages += `<span style="padding:0 4px;color:#94a3b8;">…</span>`;
+    pages += pageBtn(totalPages);
+  }
+  btns.innerHTML = pages;
+}
+
+function pageBtn(p) {
+  return `<button onclick="goPage(${p})" style="width:30px;height:30px;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;font-size:13px;
+    background:${p === currentPage ? 'var(--navy)' : '#fff'};
+    color:${p === currentPage ? '#fff' : '#374151'};">${p}</button>`;
+}
+function goPage(n) { currentPage = n; render(); }
+
+// ── Report type ───────────────────────────────────────────────
+function setReportType(type, el) {
+  reportType = type;
+  document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const labels = { overnight: 'Ngày lưu trú', checkin: 'Ngày check-in', checkout: 'Ngày check-out' };
+  document.getElementById('dateLabel').textContent = labels[type];
+  applyFilters();
+}
+
+function resetFilters() {
+  document.getElementById('filterDate').value = '2026-06-23';
+  document.getElementById('filterRoom').value = '';
+  document.getElementById('filterGroup').value = '';
+  document.getElementById('filterNationality').value = '';
+  document.getElementById('searchInput').value = '';
+  reportType = 'overnight';
+  document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  document.querySelector('.filter-chip[data-rtype="overnight"]').classList.add('active');
+  document.getElementById('dateLabel').textContent = 'Ngày lưu trú';
+  applyFilters();
+}
+
+// ── Export (US-22) ────────────────────────────────────────────
+function openExport() {
+  const date = document.getElementById('filterDate').value;
+  const filtered = getFiltered();
+  document.getElementById('export-date-label').textContent =
+    new Date(date).toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+  document.getElementById('export-guest-count').textContent = filtered.length + ' khách';
+  updateExportFilename();
+  document.getElementById('exportModal').style.display = 'flex';
+}
+
+function updateExportFilename() {
+  const date = document.getElementById('filterDate').value;
+  const ext = exportFormat;
+  document.getElementById('export-filename').textContent = `luutru_${date}.${ext}`;
+}
+
+function selectFormat(fmt) {
+  exportFormat = fmt;
+  document.getElementById('fmt-pdf').classList.toggle('selected', fmt === 'pdf');
+  document.getElementById('fmt-xlsx').classList.toggle('selected', fmt === 'xlsx');
+  updateExportFilename();
+}
+
+function confirmExport() {
+  const date = document.getElementById('filterDate').value;
+  const filename = `luutru_${date}.${exportFormat}`;
+  closeExport();
+  showToast(`Đã xuất ${filename} thành công (demo)`);
+}
+
+function closeExport() {
+  document.getElementById('exportModal').style.display = 'none';
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  el.style.display = 'flex';
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 3000);
+}
+
+// ── Init ───────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  render();
+  document.getElementById('exportModal').addEventListener('click', function(e) {
+    if (e.target === this) closeExport();
+  });
+});
+</script>
+</body>
+</html>

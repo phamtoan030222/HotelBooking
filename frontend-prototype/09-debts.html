@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Công nợ — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .debt-row-overdue td { background: #fff5f5; }
+    .debt-row-overdue .amount-cell { color: #dc2626; font-weight: 700; }
+    .debt-row-paid .amount-cell { color: #16a34a; }
+    .overdue-badge {
+      background: #fee2e2; color: #dc2626;
+      font-size: 10px; font-weight: 700;
+      padding: 1px 6px; border-radius: 9999px;
+      margin-left: 6px; text-transform: uppercase;
+    }
+    .stat-debt { border-top: 3px solid; }
+    .stat-debt.unpaid { border-color: #ef4444; }
+    .stat-debt.overdue { border-color: #f97316; }
+    .stat-debt.paid    { border-color: #22c55e; }
+    .stat-debt.total   { border-color: #6366f1; }
+  </style>
+</head>
+<body>
+<script>window.ACTIVE_PAGE = 'debts';</script>
+<script src="shared/nav.js"></script>
+
+<div class="app-shell">
+  <div id="sidebar"></div>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-file-invoice-dollar" style="color:var(--navy);font-size:18px;"></i>
+        <span style="font-weight:600;font-size:16px;color:var(--navy);">Quản lý công nợ</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-outline" onclick="exportDebts()" style="font-size:13px;">
+          <i class="fa-solid fa-download"></i> Xuất báo cáo
+        </button>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content-scroll" style="flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Stats -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+        <div class="card stat-debt unpaid" style="padding:16px 20px;">
+          <div style="font-size:12px;color:#64748b;font-weight:500;margin-bottom:4px;">TỔNG CHƯA THANH TOÁN</div>
+          <div style="font-size:22px;font-weight:700;color:#ef4444;" id="stat-unpaid-amount">8.750.000 ₫</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;"><span id="stat-unpaid-count">3</span> công nợ</div>
+        </div>
+        <div class="card stat-debt overdue" style="padding:16px 20px;">
+          <div style="font-size:12px;color:#64748b;font-weight:500;margin-bottom:4px;">QUÁ HẠN</div>
+          <div style="font-size:22px;font-weight:700;color:#f97316;" id="stat-overdue-amount">3.500.000 ₫</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;"><span id="stat-overdue-count">1</span> công nợ</div>
+        </div>
+        <div class="card stat-debt paid" style="padding:16px 20px;">
+          <div style="font-size:12px;color:#64748b;font-weight:500;margin-bottom:4px;">ĐÃ THU</div>
+          <div style="font-size:22px;font-weight:700;color:#16a34a;" id="stat-paid-amount">12.200.000 ₫</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;"><span id="stat-paid-count">4</span> công nợ</div>
+        </div>
+        <div class="card stat-debt total" style="padding:16px 20px;">
+          <div style="font-size:12px;color:#64748b;font-weight:500;margin-bottom:4px;">TỔNG CÔNG NỢ</div>
+          <div style="font-size:22px;font-weight:700;color:#6366f1;" id="stat-total-amount">20.950.000 ₫</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;"><span id="stat-total-count">7</span> công nợ</div>
+        </div>
+      </div>
+
+      <!-- Filter & Search -->
+      <div class="card" style="padding:16px 20px;">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <!-- Status tabs -->
+          <div style="display:flex;gap:0;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+            <button class="tab-filter active" data-filter="ALL" onclick="setFilter('ALL',this)"
+              style="padding:7px 14px;font-size:13px;border:none;background:#fff;cursor:pointer;font-weight:500;">
+              Tất cả <span class="badge" style="margin-left:4px;" id="badge-ALL">7</span>
+            </button>
+            <button class="tab-filter" data-filter="UNPAID" onclick="setFilter('UNPAID',this)"
+              style="padding:7px 14px;font-size:13px;border:none;border-left:1px solid #e2e8f0;background:#fff;cursor:pointer;">
+              Chưa thu <span class="badge badge-occupied" style="margin-left:4px;" id="badge-UNPAID">3</span>
+            </button>
+            <button class="tab-filter" data-filter="OVERDUE" onclick="setFilter('OVERDUE',this)"
+              style="padding:7px 14px;font-size:13px;border:none;border-left:1px solid #e2e8f0;background:#fff;cursor:pointer;">
+              Quá hạn <span class="badge" style="margin-left:4px;background:#fff0e0;color:#f97316;" id="badge-OVERDUE">1</span>
+            </button>
+            <button class="tab-filter" data-filter="PAID" onclick="setFilter('PAID',this)"
+              style="padding:7px 14px;font-size:13px;border:none;border-left:1px solid #e2e8f0;background:#fff;cursor:pointer;">
+              Đã thu <span class="badge badge-available" style="margin-left:4px;" id="badge-PAID">4</span>
+            </button>
+          </div>
+
+          <!-- Search -->
+          <div style="position:relative;flex:1;min-width:240px;">
+            <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;"></i>
+            <input type="text" id="searchInput" placeholder="Tìm theo tên khách, mã booking..."
+              oninput="renderTable()"
+              style="width:100%;padding:8px 12px 8px 32px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" />
+          </div>
+
+          <!-- Date range filter -->
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label style="font-size:13px;color:#64748b;">Hạn:</label>
+            <input type="date" id="dateFrom" onchange="renderTable()"
+              style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" />
+            <span style="font-size:13px;color:#94a3b8;">→</span>
+            <input type="date" id="dateTo" onchange="renderTable()"
+              style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="card" style="padding:0;overflow:hidden;">
+        <table class="data-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Mã công nợ</th>
+              <th>Mã booking</th>
+              <th>Khách chịu trách nhiệm</th>
+              <th>Phòng / Đoàn</th>
+              <th style="text-align:right;">Số tiền nợ</th>
+              <th>Hạn thanh toán</th>
+              <th>Ghi chú</th>
+              <th>Trạng thái</th>
+              <th style="text-align:center;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="debtTableBody"></tbody>
+        </table>
+        <div id="emptyState" style="display:none;padding:48px;text-align:center;color:#94a3b8;">
+          <i class="fa-solid fa-file-invoice-dollar" style="font-size:36px;margin-bottom:12px;opacity:.3;display:block;"></i>
+          Không tìm thấy công nợ nào
+        </div>
+        <!-- Pagination -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #f1f5f9;">
+          <span style="font-size:13px;color:#64748b;" id="paginationInfo"></span>
+          <div style="display:flex;gap:4px;" id="paginationBtns"></div>
+        </div>
+      </div>
+
+    </div><!-- /content-scroll -->
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+<!-- Collect Debt Modal -->
+<div id="collectModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:480px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title"><i class="fa-solid fa-hand-holding-dollar" style="color:var(--gold);"></i> Thu nợ</h3>
+      <button onclick="closeCollect()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <!-- Debt summary -->
+      <div style="background:#f8fafc;border-radius:8px;padding:14px 16px;margin-bottom:16px;border:1px solid #e2e8f0;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:13px;color:#64748b;">Mã công nợ:</span>
+          <span style="font-size:13px;font-weight:600;" id="modal-debt-id"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:13px;color:#64748b;">Mã booking:</span>
+          <span style="font-size:13px;" id="modal-booking-id"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:13px;color:#64748b;">Khách:</span>
+          <span style="font-size:13px;" id="modal-guest-name"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:13px;color:#64748b;">Hạn thanh toán:</span>
+          <span style="font-size:13px;" id="modal-due-date"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid #e2e8f0;margin-top:8px;">
+          <span style="font-size:14px;font-weight:600;">Số tiền cần thu:</span>
+          <span style="font-size:16px;font-weight:700;color:#ef4444;" id="modal-amount"></span>
+        </div>
+      </div>
+
+      <!-- Payment method -->
+      <div class="form-group" style="margin-bottom:14px;">
+        <label class="form-label">Hình thức thanh toán <span style="color:#ef4444;">*</span></label>
+        <div style="display:flex;gap:10px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
+            <input type="radio" name="collectMethod" value="CASH" checked /> Tiền mặt
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
+            <input type="radio" name="collectMethod" value="BANK" /> Chuyển khoản
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
+            <input type="radio" name="collectMethod" value="VNPAY" /> VNPay
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:14px;">
+        <label class="form-label">Số tiền thu <span style="color:#ef4444;">*</span></label>
+        <input type="number" id="collectAmount" class="form-control" placeholder="Nhập số tiền..."
+          style="font-size:14px;" />
+        <div class="form-error" id="collectAmountErr" style="display:none;"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Ghi chú</label>
+        <textarea id="collectNote" class="form-control" rows="2" placeholder="Ghi chú khi thu nợ..."></textarea>
+      </div>
+
+      <!-- VNPay note -->
+      <div id="vnpayNote" style="display:none;background:#eff6ff;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12px;color:#3b82f6;border:1px solid #bfdbfe;">
+        <i class="fa-solid fa-circle-info"></i> Hệ thống sẽ tạo link thanh toán VNPay và gửi qua email/SMS cho khách.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeCollect()">Hủy</button>
+      <button class="btn btn-primary" onclick="confirmCollect()">
+        <i class="fa-solid fa-check"></i> Xác nhận thu nợ
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Debt Detail Modal -->
+<div id="detailModal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="width:520px;max-width:96vw;">
+    <div class="modal-header">
+      <h3 class="modal-title"><i class="fa-solid fa-file-invoice-dollar" style="color:var(--navy);"></i> Chi tiết công nợ</h3>
+      <button onclick="closeDetail()" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="detailModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeDetail()">Đóng</button>
+      <button class="btn btn-primary" id="detailCollectBtn" onclick="openCollectFromDetail()" style="display:none;">
+        <i class="fa-solid fa-hand-holding-dollar"></i> Thu nợ
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:9999;display:none;
+  background:#1e293b;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .3s;">
+  <i class="fa-solid fa-check-circle" style="color:#22c55e;"></i>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ── Mock data ────────────────────────────────────────────────
+const today = new Date('2026-06-23');
+function fmtDate(d) {
+  return d.toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function fmtMoney(n) {
+  return n.toLocaleString('vi-VN') + ' ₫';
+}
+function addDays(d, n) {
+  const r = new Date(d); r.setDate(r.getDate() + n); return r;
+}
+function isoDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+let DEBTS = [
+  {
+    id: 'CN-20260615-001', booking: 'BK-20260612-0034', guest: 'Trần Minh Hoàng',
+    phone: '0987654321', room: '201', group: 'STG-20260612-001',
+    amount: 3500000, paid: 0,
+    dueDate: new Date('2026-06-18'), status: 'UNPAID',
+    note: 'Chưa đủ tiền mặt khi check-out, hẹn chuyển khoản',
+    createdAt: new Date('2026-06-15'), paidAt: null, paidBy: null, paidMethod: null,
+    history: [
+      { date: new Date('2026-06-15'), action: 'Tạo công nợ', user: 'le_tan_01', note: 'Thiếu tiền khi check-out' }
+    ]
+  },
+  {
+    id: 'CN-20260617-002', booking: 'BK-20260614-0041', guest: 'Nguyễn Thị Lan',
+    phone: '0901234567', room: '305', group: 'STG-20260614-003',
+    amount: 1750000, paid: 0,
+    dueDate: addDays(today, 3), status: 'UNPAID',
+    note: 'Dịch vụ spa, hẹn thanh toán khi quay lại',
+    createdAt: new Date('2026-06-17'), paidAt: null, paidBy: null, paidMethod: null,
+    history: [
+      { date: new Date('2026-06-17'), action: 'Tạo công nợ', user: 'le_tan_01', note: 'Dịch vụ spa phát sinh' }
+    ]
+  },
+  {
+    id: 'CN-20260620-003', booking: 'BK-20260618-0055', guest: 'Lê Văn Đức',
+    phone: '0912345678', room: '102', group: 'STG-20260618-005',
+    amount: 3500000, paid: 0,
+    dueDate: addDays(today, 7), status: 'UNPAID',
+    note: 'Bữa sáng buffet 5 ngày cho 2 người',
+    createdAt: new Date('2026-06-20'), paidAt: null, paidBy: null, paidMethod: null,
+    history: [
+      { date: new Date('2026-06-20'), action: 'Tạo công nợ', user: 'manager_01', note: 'Buffet sáng phát sinh cuối kỳ' }
+    ]
+  },
+  {
+    id: 'CN-20260601-004', booking: 'BK-20260528-0021', guest: 'Phạm Thu Hằng',
+    phone: '0934567890', room: '401', group: 'STG-20260528-002',
+    amount: 2800000, paid: 2800000,
+    dueDate: new Date('2026-06-10'), status: 'PAID',
+    note: 'Phụ thu phòng cuối tuần',
+    createdAt: new Date('2026-06-01'), paidAt: new Date('2026-06-08'), paidBy: 'le_tan_01', paidMethod: 'BANK',
+    history: [
+      { date: new Date('2026-06-01'), action: 'Tạo công nợ', user: 'le_tan_01', note: 'Phụ thu cuối tuần' },
+      { date: new Date('2026-06-08'), action: 'Thu nợ', user: 'le_tan_01', note: 'Khách chuyển khoản đủ' }
+    ]
+  },
+  {
+    id: 'CN-20260603-005', booking: 'BK-20260530-0028', guest: 'Hoàng Quốc Bảo',
+    phone: '0945678901', room: '208', group: 'STG-20260530-004',
+    amount: 4200000, paid: 4200000,
+    dueDate: new Date('2026-06-12'), status: 'PAID',
+    note: 'Tiệc sinh nhật riêng',
+    createdAt: new Date('2026-06-03'), paidAt: new Date('2026-06-11'), paidBy: 'manager_01', paidMethod: 'CASH',
+    history: [
+      { date: new Date('2026-06-03'), action: 'Tạo công nợ', user: 'le_tan_01', note: 'Tiệc riêng' },
+      { date: new Date('2026-06-11'), action: 'Thu nợ', user: 'manager_01', note: 'Tiền mặt' }
+    ]
+  },
+  {
+    id: 'CN-20260605-006', booking: 'BK-20260602-0030', guest: 'Vũ Thị Mai',
+    phone: '0956789012', room: '110', group: 'STG-20260602-006',
+    amount: 1200000, paid: 1200000,
+    dueDate: new Date('2026-06-14'), status: 'PAID',
+    note: 'Laundry service',
+    createdAt: new Date('2026-06-05'), paidAt: new Date('2026-06-13'), paidBy: 'le_tan_01', paidMethod: 'VNPAY',
+    history: [
+      { date: new Date('2026-06-05'), action: 'Tạo công nợ', user: 'le_tan_01', note: '' },
+      { date: new Date('2026-06-13'), action: 'Thu nợ', user: 'le_tan_01', note: 'VNPay' }
+    ]
+  },
+  {
+    id: 'CN-20260608-007', booking: 'BK-20260605-0033', guest: 'Đặng Văn Khánh',
+    phone: '0967890123', room: '302', group: 'STG-20260605-007',
+    amount: 4000000, paid: 4000000,
+    dueDate: new Date('2026-06-16'), status: 'PAID',
+    note: 'Minibar + room service 3 ngày',
+    createdAt: new Date('2026-06-08'), paidAt: new Date('2026-06-15'), paidBy: 'manager_01', paidMethod: 'BANK',
+    history: [
+      { date: new Date('2026-06-08'), action: 'Tạo công nợ', user: 'manager_01', note: '' },
+      { date: new Date('2026-06-15'), action: 'Thu nợ', user: 'manager_01', note: 'Chuyển khoản Vietcombank' }
+    ]
+  },
+];
+
+// Mark overdue
+function refreshStatus() {
+  DEBTS.forEach(d => {
+    if (d.status === 'UNPAID' && d.dueDate < today) d.status = 'OVERDUE';
+  });
+}
+refreshStatus();
+
+// ── State ───────────────────────────────────────────────────
+let currentFilter = 'ALL';
+let currentPage = 1;
+const PAGE_SIZE = 7;
+let selectedDebtId = null;
+
+// ── Filters ──────────────────────────────────────────────────
+function setFilter(f, el) {
+  currentFilter = f;
+  currentPage = 1;
+  document.querySelectorAll('.tab-filter').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+function getFiltered() {
+  const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  const from = document.getElementById('dateFrom')?.value;
+  const to = document.getElementById('dateTo')?.value;
+
+  return DEBTS.filter(d => {
+    if (currentFilter === 'UNPAID' && d.status !== 'UNPAID') return false;
+    if (currentFilter === 'OVERDUE' && d.status !== 'OVERDUE') return false;
+    if (currentFilter === 'PAID' && d.status !== 'PAID') return false;
+    if (q && !d.guest.toLowerCase().includes(q) && !d.booking.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q)) return false;
+    if (from) {
+      const fDate = new Date(from);
+      if (d.dueDate < fDate) return false;
+    }
+    if (to) {
+      const tDate = new Date(to); tDate.setHours(23,59,59);
+      if (d.dueDate > tDate) return false;
+    }
+    return true;
+  });
+}
+
+// ── Render ───────────────────────────────────────────────────
+function renderTable() {
+  const filtered = getFiltered();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const tbody = document.getElementById('debtTableBody');
+  const empty = document.getElementById('emptyState');
+
+  // badge counts
+  const all = DEBTS.length;
+  const unpaid = DEBTS.filter(d => d.status === 'UNPAID').length;
+  const overdue = DEBTS.filter(d => d.status === 'OVERDUE').length;
+  const paid = DEBTS.filter(d => d.status === 'PAID').length;
+  document.getElementById('badge-ALL').textContent = all;
+  document.getElementById('badge-UNPAID').textContent = unpaid;
+  document.getElementById('badge-OVERDUE').textContent = overdue;
+  document.getElementById('badge-PAID').textContent = paid;
+
+  if (slice.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    document.getElementById('paginationInfo').textContent = '';
+    document.getElementById('paginationBtns').innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = slice.map(d => {
+    const isOverdue = d.status === 'OVERDUE';
+    const isPaid = d.status === 'PAID';
+    const rowClass = isOverdue ? 'debt-row-overdue' : isPaid ? 'debt-row-paid' : '';
+    const statusBadge = isPaid
+      ? `<span class="badge badge-available">Đã thu</span>`
+      : isOverdue
+        ? `<span class="badge" style="background:#ffedd5;color:#c2410c;">Quá hạn</span>`
+        : `<span class="badge badge-booked">Chưa thu</span>`;
+
+    const dueTxt = fmtDate(d.dueDate) + (isOverdue ? `<span class="overdue-badge">QUÁ HẠN</span>` : '');
+
+    const actionBtn = !isPaid
+      ? `<button class="btn btn-sm" onclick="openCollect('${d.id}')"
+           style="background:#fef3c7;color:#92400e;border:none;font-size:12px;padding:4px 10px;border-radius:6px;cursor:pointer;">
+           <i class="fa-solid fa-hand-holding-dollar"></i> Thu nợ
+         </button>`
+      : `<span style="font-size:12px;color:#94a3b8;">—</span>`;
+
+    return `<tr class="${rowClass}" style="cursor:pointer;" onclick="openDetail('${d.id}')">
+      <td style="font-size:12px;font-weight:600;color:var(--navy);">${d.id}</td>
+      <td style="font-size:12px;"><a href="#" style="color:var(--navy);" onclick="event.stopPropagation();">${d.booking}</a></td>
+      <td>
+        <div style="font-size:13px;font-weight:500;">${d.guest}</div>
+        <div style="font-size:11px;color:#94a3b8;">${d.phone}</div>
+      </td>
+      <td style="font-size:13px;">Phòng ${d.room}</td>
+      <td class="amount-cell" style="text-align:right;font-size:14px;">${fmtMoney(d.amount)}</td>
+      <td style="font-size:12px;">${dueTxt}</td>
+      <td style="font-size:12px;color:#64748b;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${d.note}">${d.note || '—'}</td>
+      <td>${statusBadge}</td>
+      <td style="text-align:center;" onclick="event.stopPropagation();">${actionBtn}</td>
+    </tr>`;
+  }).join('');
+
+  // pagination
+  const info = document.getElementById('paginationInfo');
+  const btns = document.getElementById('paginationBtns');
+  const start = (currentPage - 1) * PAGE_SIZE + 1;
+  const end = Math.min(currentPage * PAGE_SIZE, filtered.length);
+  info.textContent = `Hiển thị ${start}–${end} / ${filtered.length} công nợ`;
+
+  let pages = '';
+  for (let i = 1; i <= totalPages; i++) {
+    pages += `<button onclick="goPage(${i})" style="width:30px;height:30px;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;font-size:13px;
+      background:${i === currentPage ? 'var(--navy)' : '#fff'};
+      color:${i === currentPage ? '#fff' : '#374151'};">${i}</button>`;
+  }
+  btns.innerHTML = pages;
+}
+
+function goPage(n) { currentPage = n; renderTable(); }
+
+// ── Collect modal ─────────────────────────────────────────────
+function openCollect(id) {
+  selectedDebtId = id;
+  const d = DEBTS.find(x => x.id === id);
+  document.getElementById('modal-debt-id').textContent = d.id;
+  document.getElementById('modal-booking-id').textContent = d.booking;
+  document.getElementById('modal-guest-name').textContent = d.guest;
+  document.getElementById('modal-due-date').textContent = fmtDate(d.dueDate);
+  document.getElementById('modal-amount').textContent = fmtMoney(d.amount);
+  document.getElementById('collectAmount').value = d.amount;
+  document.getElementById('collectNote').value = '';
+  document.getElementById('collectAmountErr').style.display = 'none';
+  document.querySelectorAll('[name="collectMethod"]')[0].checked = true;
+  document.getElementById('vnpayNote').style.display = 'none';
+  document.getElementById('collectModal').style.display = 'flex';
+}
+
+document.addEventListener('change', function(e) {
+  if (e.target.name === 'collectMethod') {
+    document.getElementById('vnpayNote').style.display = e.target.value === 'VNPAY' ? 'block' : 'none';
+  }
+});
+
+function closeCollect() {
+  document.getElementById('collectModal').style.display = 'none';
+  selectedDebtId = null;
+}
+
+function confirmCollect() {
+  const amt = parseFloat(document.getElementById('collectAmount').value);
+  const d = DEBTS.find(x => x.id === selectedDebtId);
+  if (!amt || amt <= 0) {
+    const err = document.getElementById('collectAmountErr');
+    err.textContent = 'Vui lòng nhập số tiền hợp lệ';
+    err.style.display = 'block';
+    return;
+  }
+  if (amt < d.amount) {
+    const err = document.getElementById('collectAmountErr');
+    err.textContent = `Số tiền tối thiểu cần thu là ${fmtMoney(d.amount)}`;
+    err.style.display = 'block';
+    return;
+  }
+
+  const method = document.querySelector('[name="collectMethod"]:checked').value;
+  const note = document.getElementById('collectNote').value;
+
+  // Update debt
+  d.status = 'PAID';
+  d.paid = d.amount;
+  d.paidAt = new Date();
+  d.paidMethod = method;
+  const user = JSON.parse(sessionStorage.getItem('hotel_user') || '{"name":"le_tan_01"}');
+  d.paidBy = user.name || 'le_tan_01';
+  d.history.push({ date: new Date(), action: 'Thu nợ', user: d.paidBy, note });
+
+  closeCollect();
+  closeDetail();
+  renderTable();
+  updateStats();
+  showToast(`Đã thu nợ ${d.id} thành công — ${fmtMoney(d.amount)}`);
+}
+
+// ── Detail modal ──────────────────────────────────────────────
+function openDetail(id) {
+  const d = DEBTS.find(x => x.id === id);
+  selectedDebtId = id;
+  const isPaid = d.status === 'PAID';
+  const isOverdue = d.status === 'OVERDUE';
+
+  const methodLabel = { CASH: 'Tiền mặt', BANK: 'Chuyển khoản', VNPAY: 'VNPay' };
+
+  document.getElementById('detailModalBody').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">MÃ CÔNG NỢ</div>
+        <div style="font-size:14px;font-weight:700;color:var(--navy);">${d.id}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">MÃ BOOKING</div>
+        <div style="font-size:14px;">${d.booking}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">KHÁCH HÀNG</div>
+        <div style="font-size:14px;font-weight:500;">${d.guest}</div>
+        <div style="font-size:12px;color:#64748b;">${d.phone}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">PHÒNG / ĐOÀN</div>
+        <div style="font-size:14px;">Phòng ${d.room}</div>
+        <div style="font-size:12px;color:#64748b;">${d.group}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">SỐ TIỀN NỢ</div>
+        <div style="font-size:18px;font-weight:700;color:${isPaid ? '#16a34a' : '#ef4444'};">${fmtMoney(d.amount)}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">HẠN THANH TOÁN</div>
+        <div style="font-size:14px;${isOverdue ? 'color:#dc2626;font-weight:600;' : ''}">${fmtDate(d.dueDate)}${isOverdue ? ' <span style="background:#fee2e2;color:#dc2626;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9999px;">QUÁ HẠN</span>' : ''}</div>
+      </div>
+    </div>
+
+    ${d.note ? `<div style="background:#f8fafc;border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:13px;color:#374151;border:1px solid #e2e8f0;">
+      <span style="font-weight:600;color:#64748b;">Ghi chú: </span>${d.note}
+    </div>` : ''}
+
+    ${isPaid ? `<div style="background:#f0fdf4;border-radius:8px;padding:10px 14px;margin-bottom:16px;border:1px solid #bbf7d0;">
+      <div style="font-size:12px;font-weight:700;color:#16a34a;margin-bottom:6px;"><i class="fa-solid fa-check-circle"></i> ĐÃ THANH TOÁN</div>
+      <div style="display:flex;gap:16px;font-size:12px;color:#374151;">
+        <span>Ngày: ${fmtDate(d.paidAt)}</span>
+        <span>Hình thức: ${methodLabel[d.paidMethod] || d.paidMethod}</span>
+        <span>Người thu: ${d.paidBy}</span>
+      </div>
+    </div>` : ''}
+
+    <div>
+      <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px;text-transform:uppercase;">Lịch sử</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${d.history.map((h, i) => `
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <div style="width:20px;height:20px;border-radius:50%;background:${i === d.history.length - 1 ? 'var(--navy)' : '#e2e8f0'};display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">
+              <i class="fa-solid fa-circle" style="font-size:6px;color:${i === d.history.length - 1 ? '#fff' : '#94a3b8'};"></i>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:500;">${h.action}</div>
+              <div style="font-size:11px;color:#94a3b8;">${fmtDate(h.date)} · ${h.user}${h.note ? ' · ' + h.note : ''}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('detailCollectBtn').style.display = isPaid ? 'none' : 'inline-flex';
+  document.getElementById('detailModal').style.display = 'flex';
+}
+
+function openCollectFromDetail() {
+  closeDetail();
+  openCollect(selectedDebtId);
+}
+
+function closeDetail() {
+  document.getElementById('detailModal').style.display = 'none';
+}
+
+// ── Stats ─────────────────────────────────────────────────────
+function updateStats() {
+  const unpaidDebts = DEBTS.filter(d => d.status === 'UNPAID');
+  const overdueDebts = DEBTS.filter(d => d.status === 'OVERDUE');
+  const paidDebts = DEBTS.filter(d => d.status === 'PAID');
+  const allDebts = DEBTS;
+
+  const sum = arr => arr.reduce((s, d) => s + d.amount, 0);
+  document.getElementById('stat-unpaid-amount').textContent = fmtMoney(sum(unpaidDebts));
+  document.getElementById('stat-unpaid-count').textContent = unpaidDebts.length;
+  document.getElementById('stat-overdue-amount').textContent = fmtMoney(sum(overdueDebts));
+  document.getElementById('stat-overdue-count').textContent = overdueDebts.length;
+  document.getElementById('stat-paid-amount').textContent = fmtMoney(sum(paidDebts));
+  document.getElementById('stat-paid-count').textContent = paidDebts.length;
+  document.getElementById('stat-total-amount').textContent = fmtMoney(sum(allDebts));
+  document.getElementById('stat-total-count').textContent = allDebts.length;
+}
+
+// ── Export (mock) ─────────────────────────────────────────────
+function exportDebts() {
+  showToast('Đang xuất báo cáo công nợ... (demo)');
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  el.style.display = 'flex';
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 3000);
+}
+
+// ── Tab active style ──────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.tab-filter').forEach(b => {
+    b.addEventListener('click', function() {
+      document.querySelectorAll('.tab-filter').forEach(x => {
+        x.style.background = '#fff';
+        x.style.color = '#374151';
+        x.style.fontWeight = '400';
+      });
+      this.style.background = 'var(--navy)';
+      this.style.color = '#fff';
+      this.style.fontWeight = '600';
+    });
+  });
+  // init first tab
+  const first = document.querySelector('.tab-filter[data-filter="ALL"]');
+  if (first) { first.style.background = 'var(--navy)'; first.style.color = '#fff'; first.style.fontWeight = '600'; }
+
+  renderTable();
+  updateStats();
+});
+
+// Close modals on backdrop click
+document.getElementById('collectModal').addEventListener('click', function(e) {
+  if (e.target === this) closeCollect();
+});
+document.getElementById('detailModal').addEventListener('click', function(e) {
+  if (e.target === this) closeDetail();
+});
+</script>
+</body>
+</html>

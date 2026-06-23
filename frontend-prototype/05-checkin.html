@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Check-in — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    /* ── Wizard step indicator ── */
+    .wiz-steps { display:flex; align-items:center; margin-bottom:24px; }
+    .wiz-step  { display:flex; align-items:center; gap:8px; flex:1; }
+    .wiz-step:last-child { flex:0; }
+    .wiz-circle {
+      width:32px; height:32px; border-radius:50%; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+      font-size:12px; font-weight:700;
+    }
+    .wiz-circle.done    { background:#16a34a; color:#fff; }
+    .wiz-circle.active  { background:#1e3a5f; color:#fff; box-shadow:0 0 0 4px rgba(30,58,95,.15); }
+    .wiz-circle.pending { background:#e2e8f0; color:#94a3b8; }
+    .wiz-label  { font-size:12px; font-weight:600; white-space:nowrap; }
+    .wiz-line   { flex:1; height:2px; margin:0 8px; }
+    .wiz-line.done { background:#16a34a; }
+    .wiz-line.pending { background:#e2e8f0; }
+
+    /* ── Booking select row ── */
+    .booking-row {
+      display:flex; align-items:center; padding:12px 16px;
+      border:1.5px solid #e2e8f0; border-radius:10px; cursor:pointer;
+      transition:border-color .15s, background .15s; gap:14px;
+    }
+    .booking-row:hover   { border-color:#93c5fd; background:#f8fafc; }
+    .booking-row.active  { border-color:#2563eb; background:#eff6ff; }
+
+    /* ── Guest card ── */
+    .guest-card {
+      background:#fff; border:1.5px solid #e2e8f0; border-radius:10px;
+      padding:14px 16px; position:relative;
+    }
+    .guest-card.has-room { border-color:#86efac; background:#f0fdf4; }
+    .guest-card.no-room  { border-color:#fca5a5; background:#fef2f2; }
+
+    /* ── Checklist item ── */
+    .check-item {
+      display:flex; align-items:center; gap:12px;
+      padding:12px 16px; border-radius:10px;
+      border:1.5px solid #e2e8f0; background:#fff;
+      font-size:13px; transition:all .2s;
+    }
+    .check-item.pass { border-color:#86efac; background:#f0fdf4; }
+    .check-item.fail { border-color:#fca5a5; background:#fef2f2; }
+    .check-icon { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:13px; }
+    .check-icon.pass { background:#dcfce7; color:#16a34a; }
+    .check-icon.fail { background:#fee2e2; color:#ef4444; }
+    .check-icon.spin { background:#ede9fe; color:#7c3aed; animation:spin .8s linear infinite; }
+
+    /* ── Scanner modal ── */
+    .scanner-frame {
+      width:100%; height:200px; border-radius:12px; overflow:hidden;
+      background:#0f172a; display:flex; align-items:center; justify-content:center;
+      position:relative;
+    }
+    .scan-line {
+      position:absolute; left:10%; right:10%; height:2px;
+      background:linear-gradient(90deg,transparent,#22d3ee,transparent);
+      animation:scanAnim 2s ease-in-out infinite;
+    }
+    @keyframes scanAnim { 0%,100%{top:20%;} 50%{top:80%;} }
+    @keyframes spin { to{transform:rotate(360deg);} }
+
+    /* ── Room capacity bar ── */
+    .cap-bar { height:4px; border-radius:99px; background:#e2e8f0; overflow:hidden; }
+    .cap-fill { height:100%; border-radius:99px; transition:width .3s; }
+
+    /* ── Bottom nav ── */
+    .wiz-nav {
+      position:sticky; bottom:0; background:#fff;
+      border-top:1px solid #e2e8f0; padding:14px 24px;
+      display:flex; justify-content:space-between; align-items:center;
+      z-index:20;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar"></aside>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div>
+        <div class="page-title" style="font-size:16px;">Check-in khách</div>
+        <div class="page-subtitle">Tạo đoàn lưu trú và xác nhận nhận phòng</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a href="04-booking-list.html" class="btn btn-ghost btn-sm">
+          <i class="fa-solid fa-list"></i> Danh sách booking
+        </a>
+        <a href="03-booking-search.html" class="btn btn-primary btn-sm">
+          <i class="fa-solid fa-plus"></i> Booking mới
+        </a>
+      </div>
+    </header>
+
+    <!-- Scrollable content -->
+    <div class="page-content" id="wiz-content" style="padding-bottom:0;">
+
+      <!-- ── Wizard steps ───────────────────────────── -->
+      <div class="wiz-steps" id="wiz-steps">
+        <div class="wiz-step">
+          <div class="wiz-circle active" id="wc1">1</div>
+          <div>
+            <div class="wiz-label" id="wl1" style="color:#1e3a5f;">Chọn booking</div>
+            <div style="font-size:11px;color:#94a3b8;">Tìm & xác nhận</div>
+          </div>
+        </div>
+        <div class="wiz-line pending" id="wline1"></div>
+        <div class="wiz-step">
+          <div class="wiz-circle pending" id="wc2">2</div>
+          <div>
+            <div class="wiz-label" id="wl2" style="color:#94a3b8;">Nhập khách</div>
+            <div style="font-size:11px;color:#94a3b8;">Thông tin lưu trú</div>
+          </div>
+        </div>
+        <div class="wiz-line pending" id="wline2"></div>
+        <div class="wiz-step">
+          <div class="wiz-circle pending" id="wc3">3</div>
+          <div>
+            <div class="wiz-label" id="wl3" style="color:#94a3b8;">Phân phòng</div>
+            <div style="font-size:11px;color:#94a3b8;">Gán khách vào phòng</div>
+          </div>
+        </div>
+        <div class="wiz-line pending" id="wline3"></div>
+        <div class="wiz-step" style="flex:0;">
+          <div class="wiz-circle pending" id="wc4">4</div>
+          <div>
+            <div class="wiz-label" id="wl4" style="color:#94a3b8;">Xác nhận</div>
+            <div style="font-size:11px;color:#94a3b8;">Check-in chính thức</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STEP 1: Chọn booking (US-05) ─────────── -->
+      <div id="step1">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-magnifying-glass" style="color:#c9a84c;margin-right:6px;"></i>Tìm booking</h3>
+          </div>
+          <div class="card-body" style="padding-bottom:12px;">
+            <div style="position:relative;">
+              <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;"></i>
+              <input type="text" id="booking-search-input" placeholder="Nhập mã booking hoặc tên khách..."
+                     oninput="filterBookings(this.value)"
+                     class="form-control" style="padding-left:36px;" />
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;" id="booking-list">
+        </div>
+
+        <!-- Selected booking panel (AC-05.1) -->
+        <div id="selected-booking-panel" style="display:none;" class="card">
+          <div class="card-header" style="background:#f0fdf4;border-radius:12px 12px 0 0;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <i class="fa-solid fa-circle-check" style="color:#16a34a;font-size:16px;"></i>
+              <h3 class="card-title" style="color:#166534;">Booking đã chọn</h3>
+            </div>
+            <button onclick="clearBooking()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:13px;">
+              <i class="fa-solid fa-xmark"></i> Bỏ chọn
+            </button>
+          </div>
+          <div class="card-body">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;" id="selected-booking-detail"></div>
+            <!-- AC-05.2: already has stay group warning -->
+            <div id="warn-has-staygroup" style="display:none;margin-top:12px;"
+                 class="warning-banner" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 14px;font-size:13px;color:#92400e;display:flex;align-items:center;gap:8px;">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span>Booking này đã có đoàn lưu trú. Không thể tạo thêm.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STEP 2: Nhập khách (US-06, 07, 08) ─── -->
+      <div id="step2" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start;">
+
+          <!-- Add guest form -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-user-plus" style="color:#c9a84c;margin-right:6px;"></i>Thêm khách</h3>
+              <button onclick="openScanModal()" class="btn btn-ghost btn-sm">
+                <i class="fa-solid fa-id-card" style="color:#7c3aed;"></i> Quét CCCD / Hộ chiếu
+              </button>
+            </div>
+            <div class="card-body">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+
+                <div class="form-group" style="margin-bottom:0;grid-column:1/-1;">
+                  <label class="form-label">Họ và tên đầy đủ <span class="req">*</span></label>
+                  <input type="text" id="g-name" class="form-control" placeholder="Nguyễn Thị Thu Hằng" />
+                  <p class="form-error" id="err-g-name">Vui lòng nhập họ và tên</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Ngày sinh <span class="req">*</span></label>
+                  <input type="date" id="g-dob" class="form-control" />
+                  <p class="form-error" id="err-g-dob">Vui lòng chọn ngày sinh</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Loại giấy tờ <span class="req">*</span></label>
+                  <select id="g-doctype" class="form-control">
+                    <option value="">— Chọn loại —</option>
+                    <option value="CCCD">CCCD (Căn cước công dân)</option>
+                    <option value="HO_CHIEU">Hộ chiếu</option>
+                  </select>
+                  <p class="form-error" id="err-g-doctype">Vui lòng chọn loại giấy tờ</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;grid-column:1/-1;">
+                  <label class="form-label">Số giấy tờ <span class="req">*</span></label>
+                  <div style="display:flex;gap:8px;">
+                    <input type="text" id="g-docnum" class="form-control"
+                           placeholder="012345678901"
+                           onblur="checkDuplicate(this.value)" />
+                    <button type="button" onclick="checkDuplicate(document.getElementById('g-docnum').value)"
+                            class="btn btn-ghost btn-sm" style="white-space:nowrap;flex-shrink:0;">
+                      <i class="fa-solid fa-magnifying-glass"></i> Tra cứu
+                    </button>
+                  </div>
+                  <p class="form-error" id="err-g-docnum">Vui lòng nhập số giấy tờ</p>
+                </div>
+
+              </div>
+
+              <div style="margin-top:16px;display:flex;gap:8px;">
+                <button onclick="addGuest()" class="btn btn-primary" style="flex:1;">
+                  <i class="fa-solid fa-plus"></i> Thêm khách này
+                </button>
+                <button onclick="clearGuestForm()" class="btn btn-ghost">
+                  <i class="fa-solid fa-rotate-left"></i> Xóa form
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guest list panel -->
+          <div class="card" style="position:sticky;top:16px;">
+            <div class="card-header">
+              <h3 class="card-title">
+                <i class="fa-solid fa-users" style="color:#c9a84c;margin-right:6px;"></i>
+                Danh sách khách
+              </h3>
+              <span id="guest-count-badge" class="badge badge-booked">0 khách</span>
+            </div>
+            <div id="guest-list-panel" style="max-height:360px;overflow-y:auto;">
+              <div class="empty-state" id="guest-list-empty" style="padding:32px 16px;">
+                <i class="fa-solid fa-user-plus" style="font-size:28px;"></i>
+                <p style="font-size:13px;">Chưa có khách nào<br><span style="color:#cbd5e1;font-size:11px;">Thêm khách từ form bên trái</span></p>
+              </div>
+              <div id="guest-list-items" style="padding:8px;display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+            <div style="padding:10px 14px;border-top:1px solid #f1f5f9;">
+              <p style="font-size:11px;color:#94a3b8;margin:0;">
+                <i class="fa-solid fa-circle-info" style="margin-right:3px;"></i>
+                BR-06.1: Phải nhập đủ thông tin trước khi check-in
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STEP 3: Phân phòng (US-09, 10) ─────── -->
+      <div id="step3" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 280px;gap:18px;">
+
+          <!-- Assignment area -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-diagram-project" style="color:#c9a84c;margin-right:6px;"></i>Phân khách vào phòng</h3>
+              <span style="font-size:12px;color:#64748b;" id="assign-progress-text">0/0 đã phân phòng</span>
+            </div>
+            <div class="card-body">
+
+              <!-- Progress bar -->
+              <div style="margin-bottom:18px;">
+                <div class="cap-bar" style="height:6px;">
+                  <div class="cap-fill" id="assign-progress-bar" style="width:0%;background:#16a34a;"></div>
+                </div>
+              </div>
+
+              <div id="assignment-rows" style="display:flex;flex-direction:column;gap:10px;">
+              </div>
+            </div>
+          </div>
+
+          <!-- Room capacity overview -->
+          <div class="card" style="position:sticky;top:16px;">
+            <div class="card-header">
+              <h3 class="card-title" style="font-size:13px;">
+                <i class="fa-solid fa-door-open" style="color:#c9a84c;margin-right:5px;"></i>Phòng trong booking
+              </h3>
+            </div>
+            <div id="room-capacity-panel" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STEP 4: Xác nhận check-in (US-11) ──── -->
+      <div id="step4" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
+
+          <!-- Checklist (AC-11.1) -->
+          <div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-clipboard-check" style="color:#c9a84c;margin-right:6px;"></i>Kiểm tra điều kiện</h3>
+                <span style="font-size:11px;color:#64748b;">AC-11.1 — Tất cả phải ✓</span>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                <div class="check-item" id="chk-guests">
+                  <div class="check-icon spin"><i class="fa-solid fa-spinner"></i></div>
+                  <div>
+                    <div style="font-weight:600;color:#1e293b;">Thông tin khách đầy đủ</div>
+                    <div style="font-size:11px;color:#64748b;" id="chk-guests-desc">Đang kiểm tra...</div>
+                  </div>
+                </div>
+                <div class="check-item" id="chk-assignments">
+                  <div class="check-icon spin"><i class="fa-solid fa-spinner"></i></div>
+                  <div>
+                    <div style="font-weight:600;color:#1e293b;">Tất cả khách đã có phòng</div>
+                    <div style="font-size:11px;color:#64748b;" id="chk-assignments-desc">Đang kiểm tra...</div>
+                  </div>
+                </div>
+                <div class="check-item pass" id="chk-status">
+                  <div class="check-icon pass"><i class="fa-solid fa-check"></i></div>
+                  <div>
+                    <div style="font-weight:600;color:#1e293b;">Trạng thái đoàn hợp lệ</div>
+                    <div style="font-size:11px;color:#64748b;">StayGroup = NOT_CHECKED_IN</div>
+                  </div>
+                </div>
+                <div class="check-item pass" id="chk-booking">
+                  <div class="check-icon pass"><i class="fa-solid fa-check"></i></div>
+                  <div>
+                    <div style="font-weight:600;color:#1e293b;">Booking hợp lệ</div>
+                    <div style="font-size:11px;color:#64748b;" id="chk-booking-desc">Booking đang ở trạng thái BOOKED</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Confirm button (AC-11.3: chỉ enabled khi all pass) -->
+            <button id="btn-confirm-checkin" onclick="confirmCheckin()"
+                    class="btn btn-success btn-lg" style="width:100%;font-size:15px;padding:14px;opacity:.5;"
+                    disabled>
+              <i class="fa-solid fa-right-to-bracket"></i> Xác nhận Check-in
+            </button>
+            <p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:8px;">
+              BR-11.1: Hành động không thể hoàn tác sau khi xác nhận
+            </p>
+          </div>
+
+          <!-- Summary -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-receipt" style="color:#c9a84c;margin-right:6px;"></i>Tóm tắt check-in</h3>
+            </div>
+            <div class="card-body" id="checkin-summary-body">
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /wiz-content -->
+
+    <!-- Bottom navigation -->
+    <div class="wiz-nav">
+      <button id="btn-prev" onclick="prevStep()"
+              class="btn btn-ghost" style="display:none;">
+        <i class="fa-solid fa-arrow-left"></i> Quay lại
+      </button>
+      <div style="font-size:12px;color:#64748b;" id="step-hint">Chọn booking cần check-in</div>
+      <button id="btn-next" onclick="nextStep()"
+              class="btn btn-primary" disabled>
+        Tiếp theo <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+
+<!-- ── CCCD Scan modal (US-07) ──────────────────────────── -->
+<div id="modal-scan" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-header">
+      <h3 style="font-size:16px;font-weight:700;color:#1e293b;margin:0;">
+        <i class="fa-solid fa-id-card" style="color:#7c3aed;margin-right:8px;"></i>Quét giấy tờ
+      </h3>
+      <button onclick="closeScanModal()" style="background:none;border:none;cursor:pointer;font-size:18px;color:#94a3b8;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Method selector -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;" id="scan-method-area">
+        <button onclick="startScan('qr')"
+                style="padding:14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;
+                       cursor:pointer;transition:all .15s;font-size:13px;font-weight:600;color:#374151;
+                       display:flex;flex-direction:column;align-items:center;gap:6px;"
+                onmouseover="this.style.borderColor='#7c3aed';this.style.background='#faf5ff'"
+                onmouseout="this.style.borderColor='#e2e8f0';this.style.background='#fff'">
+          <i class="fa-solid fa-qrcode" style="font-size:22px;color:#7c3aed;"></i>
+          <span>Quét QR Code</span>
+          <span style="font-size:11px;color:#94a3b8;font-weight:400;">Mặt sau CCCD</span>
+        </button>
+        <button onclick="startScan('ocr')"
+                style="padding:14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;
+                       cursor:pointer;transition:all .15s;font-size:13px;font-weight:600;color:#374151;
+                       display:flex;flex-direction:column;align-items:center;gap:6px;"
+                onmouseover="this.style.borderColor='#2563eb';this.style.background='#eff6ff'"
+                onmouseout="this.style.borderColor='#e2e8f0';this.style.background='#fff'">
+          <i class="fa-solid fa-camera" style="font-size:22px;color:#2563eb;"></i>
+          <span>Chụp OCR</span>
+          <span style="font-size:11px;color:#94a3b8;font-weight:400;">CCCD / Hộ chiếu</span>
+        </button>
+      </div>
+
+      <!-- Scanning animation (hidden by default) -->
+      <div id="scan-loading" style="display:none;">
+        <div class="scanner-frame">
+          <div style="position:absolute;left:15%;top:15%;width:70%;height:70%;
+                      border:2px solid rgba(34,211,238,.6);border-radius:4px;"></div>
+          <div class="scan-line"></div>
+          <div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;">
+            <span style="color:#22d3ee;font-size:12px;font-weight:600;">
+              <i class="fa-solid fa-spinner" style="animation:spin .8s linear infinite;margin-right:5px;"></i>
+              Đang xử lý...
+            </span>
+          </div>
+        </div>
+        <p style="font-size:12px;color:#64748b;text-align:center;margin-top:10px;">
+          FPT.AI eKYC đang nhận dạng giấy tờ... (OQ-3)
+        </p>
+      </div>
+
+      <!-- Scan result preview (AC-07.3: review & edit) -->
+      <div id="scan-result" style="display:none;">
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:14px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:13px;font-weight:700;color:#16a34a;">
+            <i class="fa-solid fa-circle-check"></i> Nhận dạng thành công
+            <span style="font-size:11px;color:#64748b;font-weight:400;margin-left:4px;">Xem lại và chỉnh sửa nếu cần</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" style="font-size:11px;">Họ và tên</label>
+              <input type="text" id="scan-name" class="form-control" style="font-size:12px;" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" style="font-size:11px;">Ngày sinh</label>
+              <input type="date" id="scan-dob" class="form-control" style="font-size:12px;" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" style="font-size:11px;">Loại giấy tờ</label>
+              <input type="text" id="scan-doctype-display" class="form-control" style="font-size:12px;" readonly />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" style="font-size:11px;">Số giấy tờ</label>
+              <input type="text" id="scan-docnum" class="form-control" style="font-size:12px;" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scan error (AC-07.4) -->
+      <div id="scan-error" style="display:none;background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:14px;">
+        <div style="display:flex;align-items:center;gap:6px;color:#b91c1c;font-weight:700;margin-bottom:6px;">
+          <i class="fa-solid fa-triangle-exclamation"></i> Không thể nhận dạng
+        </div>
+        <p style="font-size:13px;color:#64748b;margin:0;">Ảnh không rõ hoặc giấy tờ không hợp lệ. Vui lòng thử lại hoặc nhập tay.</p>
+      </div>
+
+    </div>
+    <div class="modal-footer" id="scan-footer">
+      <button onclick="closeScanModal()" class="btn btn-ghost">Nhập tay</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Duplicate guest modal (US-08) ───────────────────── -->
+<div id="modal-duplicate" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-header">
+      <h3 style="font-size:16px;font-weight:700;margin:0;">
+        <i class="fa-solid fa-user-check" style="color:#f59e0b;margin-right:8px;"></i>Khách đã có trong hệ thống
+      </h3>
+      <button onclick="document.getElementById('modal-duplicate').classList.add('hidden')"
+              style="background:none;border:none;cursor:pointer;font-size:18px;color:#94a3b8;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:#64748b;margin-bottom:14px;">Tìm thấy khách với số giấy tờ này. Bạn có muốn dùng thông tin đã có không?</p>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px;" id="dup-guest-info"></div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="rejectDuplicate()" class="btn btn-ghost">Nhập mới</button>
+      <button onclick="useDuplicate()" class="btn btn-warning">
+        <i class="fa-solid fa-check"></i> Dùng thông tin này
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Confirm check-in modal ───────────────────────────── -->
+<div id="modal-confirm-ci" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:400px;">
+    <div style="padding:28px;text-align:center;">
+      <div style="width:60px;height:60px;border-radius:50%;background:#ede9fe;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+        <i class="fa-solid fa-right-to-bracket" style="font-size:24px;color:#7c3aed;"></i>
+      </div>
+      <h3 style="font-size:17px;font-weight:700;color:#1e293b;margin-bottom:8px;">Xác nhận Check-in?</h3>
+      <p style="font-size:13px;color:#64748b;margin-bottom:6px;" id="confirm-ci-text">
+        Bạn sắp check-in cho đoàn lưu trú.
+      </p>
+      <div style="background:#fef9c3;border:1px solid #fde68a;border-radius:8px;padding:10px;font-size:12px;color:#92400e;margin-bottom:18px;">
+        <i class="fa-solid fa-triangle-exclamation" style="margin-right:5px;"></i>
+        BR-11.1: Không thể hoàn tác sau khi check-in
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button onclick="document.getElementById('modal-confirm-ci').classList.add('hidden')" class="btn btn-ghost">Hủy</button>
+        <button onclick="executeCheckin()" class="btn btn-success" style="min-width:140px;" id="btn-exec-ci">
+          <i class="fa-solid fa-check"></i> Xác nhận
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Success check-in modal ───────────────────────────── -->
+<div id="modal-ci-success" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="padding:32px;text-align:center;">
+      <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#dcfce7,#bbf7d0);
+                  border:3px solid #16a34a;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+        <i class="fa-solid fa-check" style="font-size:26px;color:#16a34a;"></i>
+      </div>
+      <h2 style="font-size:20px;font-weight:700;color:#1e293b;margin-bottom:6px;">Check-in thành công!</h2>
+      <p style="font-size:13px;color:#64748b;margin-bottom:18px;">Đoàn lưu trú đã chính thức nhận phòng.</p>
+
+      <div style="background:#f8fafc;border-radius:10px;padding:14px;font-size:13px;margin-bottom:20px;text-align:left;" id="ci-success-details">
+      </div>
+
+      <div style="display:flex;gap:10px;">
+        <a href="06-stay.html" class="btn btn-primary" style="flex:1;justify-content:center;">
+          <i class="fa-solid fa-users"></i> Quản lý đoàn lưu trú
+        </a>
+        <a href="02-dashboard.html" class="btn btn-ghost" style="flex:1;justify-content:center;">
+          <i class="fa-solid fa-house"></i> Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Scripts ───────────────────────────────────────────── -->
+<script>window.ACTIVE_PAGE = 'checkin';</script>
+<script src="shared/nav.js"></script>
+<script>
+// ── Mock data ──────────────────────────────────────────────
+const PENDING_BOOKINGS = [
+  { code:'BK-20260623-0044', name:'Phạm Thị Lan',    phone:'0901234567', checkIn:'2026-06-23', checkOut:'2026-06-26', rooms:[{no:'401',type:'Suite',max:4,price:2000000}],   nights:3, guests:4 },
+  { code:'BK-20260623-0043', name:'Lê Minh Tuấn',    phone:'0912345678', checkIn:'2026-06-23', checkOut:'2026-06-25', rooms:[{no:'301',type:'Deluxe',max:3,price:1000000}],  nights:2, guests:2 },
+  { code:'BK-20260623-0042', name:'Nguyễn Văn Bình', phone:'0923456789', checkIn:'2026-06-23', checkOut:'2026-06-24', rooms:[{no:'105',type:'Standard',max:2,price:500000}], nights:1, guests:2 },
+  { code:'BK-20260623-0041', name:'Trần Thị Hoa',    phone:'0934567890', checkIn:'2026-06-23', checkOut:'2026-06-27', rooms:[{no:'201',type:'Superior',max:2,price:700000},{no:'202',type:'Superior',max:2,price:700000}], nights:4, guests:3 },
+  { code:'BK-20260622-0040', name:'Vũ Đức Anh',      phone:'0945678901', checkIn:'2026-06-22', checkOut:'2026-06-24', rooms:[{no:'303',type:'Deluxe',max:3,price:1000000}],  nights:2, guests:2, hasGroup:true },
+];
+
+const EXISTING_GUESTS = [
+  { docType:'CCCD', docNumber:'030202123456', name:'Nguyễn Văn Bình',  dob:'1990-05-15' },
+  { docType:'CCCD', docNumber:'038180012345', name:'Trần Thị Hoa',     dob:'1985-08-22' },
+  { docType:'HO_CHIEU', docNumber:'B12345678', name:'Lê Quang Minh',   dob:'1992-11-03' },
+];
+
+const SCAN_PRESETS = [
+  { name:'Nguyễn Thị Thu Hương', dob:'1995-03-10', docType:'CCCD',     docNumber:'087654321098' },
+  { name:'Trần Văn Khoa',        dob:'1988-07-25', docType:'CCCD',     docNumber:'023456789012' },
+  { name:'Lê Thị Minh Châu',     dob:'2000-01-15', docType:'HO_CHIEU', docNumber:'P9876543' },
+];
+
+// ── State ──────────────────────────────────────────────────
+let currentStep      = 1;
+let selectedBooking  = null;
+let stayGuests       = [];     // [{id, name, dob, docType, docNumber}]
+let assignments      = {};     // { guestId: roomNo }
+let pendingDupGuest  = null;
+let scanPresetIndex  = 0;
+let allBookings      = [...PENDING_BOOKINGS];
+
+// ── Init ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  renderBookingList(allBookings);
+
+  // If coming from booking creation, pre-select that booking
+  const last = JSON.parse(sessionStorage.getItem('last_booking') || 'null');
+  if (last) {
+    const match = allBookings.find(b => b.code === last.code);
+    if (match) setTimeout(() => selectBooking(match), 200);
+  }
+});
+
+// ── Step navigation ────────────────────────────────────────
+function nextStep() {
+  if (currentStep === 1) {
+    if (!selectedBooking) return;
+    if (selectedBooking.hasGroup) {
+      document.getElementById('warn-has-staygroup').style.display = 'flex';
+      return;
+    }
+    goToStep(2);
+  } else if (currentStep === 2) {
+    if (!stayGuests.length) {
+      alert('Vui lòng thêm ít nhất 1 khách trước khi tiếp tục.');
+      return;
+    }
+    goToStep(3);
+    renderAssignments();
+  } else if (currentStep === 3) {
+    goToStep(4);
+    runChecklist();
+    renderCheckinSummary();
+  }
+}
+
+function prevStep() {
+  if (currentStep > 1) goToStep(currentStep - 1);
+}
+
+function goToStep(n) {
+  document.getElementById('step' + currentStep).style.display = 'none';
+  currentStep = n;
+  document.getElementById('step' + currentStep).style.display = 'block';
+  updateWizardUI();
+}
+
+function updateWizardUI() {
+  const hints = ['','Chọn booking cần check-in','Thêm khách vào đoàn','Phân khách vào phòng','Kiểm tra điều kiện và xác nhận'];
+  document.getElementById('step-hint').textContent = hints[currentStep];
+  document.getElementById('btn-prev').style.display = currentStep > 1 ? 'inline-flex' : 'none';
+
+  if (currentStep === 4) {
+    document.getElementById('btn-next').style.display = 'none';
+  } else {
+    document.getElementById('btn-next').style.display = 'inline-flex';
+  }
+
+  // Update circles
+  for (let i = 1; i <= 4; i++) {
+    const c = document.getElementById('wc' + i);
+    const l = document.getElementById('wl' + i);
+    if (i < currentStep) {
+      c.className = 'wiz-circle done';
+      c.innerHTML = '<i class="fa-solid fa-check" style="font-size:10px;"></i>';
+      if (l) l.className = 'wiz-line done';
+      document.getElementById('wl' + i)?.classList.replace('pending','done');
+    } else if (i === currentStep) {
+      c.className = 'wiz-circle active';
+      c.textContent = i;
+      l?.classList.replace('done','pending');
+    } else {
+      c.className = 'wiz-circle pending';
+      c.textContent = i;
+    }
+    const label = document.getElementById('wl' + i);
+    if (label && i < currentStep) label.className = 'wiz-line done';
+    document.getElementById('wl' + i + '').className = i < currentStep ? 'wiz-line done' : 'wiz-line pending';
+  }
+
+  setNextEnabled(currentStep === 1 ? !!selectedBooking : currentStep === 2 ? stayGuests.length > 0 : currentStep === 3 ? true : false);
+}
+
+function setNextEnabled(v) {
+  const btn = document.getElementById('btn-next');
+  btn.disabled = !v;
+  btn.style.opacity = v ? '1' : '.5';
+}
+
+// ── Step 1: Booking list ───────────────────────────────────
+function renderBookingList(list) {
+  const el = document.getElementById('booking-list');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state card"><i class="fa-solid fa-calendar-xmark"></i><p>Không tìm thấy booking</p></div>';
+    return;
+  }
+  el.innerHTML = list.map(b => `
+    <div class="booking-row ${selectedBooking?.code === b.code ? 'active' : ''}"
+         id="brow-${b.code}" onclick="selectBooking(${JSON.stringify(b).replace(/"/g,'&quot;')})">
+      <div style="display:flex;align-items:center;gap:10px;flex:1;">
+        <div style="width:36px;height:36px;border-radius:8px;background:${b.hasGroup?'#f1f5f9':'#eff6ff'};
+                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="fa-solid fa-calendar" style="color:${b.hasGroup?'#94a3b8':'#2563eb'};font-size:14px;"></i>
+        </div>
+        <div>
+          <div style="font-family:monospace;font-weight:700;font-size:13px;color:#1e3a5f;">${b.code}</div>
+          <div style="font-size:12px;color:#374151;">${b.name} &nbsp;·&nbsp; <span style="color:#64748b;">${b.phone}</span></div>
+        </div>
+      </div>
+      <div style="text-align:center;min-width:80px;">
+        <div style="font-size:11px;color:#94a3b8;">Check-in</div>
+        <div style="font-size:12px;font-weight:600;color:#1e293b;">${fmtDate(b.checkIn)}</div>
+      </div>
+      <div style="text-align:center;min-width:80px;">
+        <div style="font-size:11px;color:#94a3b8;">Phòng</div>
+        <div style="font-size:12px;font-weight:600;color:#1e293b;">${b.rooms.map(r=>r.no).join(', ')}</div>
+      </div>
+      <div>
+        ${b.hasGroup
+          ? '<span class="badge badge-staying">Đã tạo đoàn</span>'
+          : '<span class="badge badge-booked">Chờ check-in</span>'}
+      </div>
+      <i class="fa-solid fa-chevron-right" style="color:#cbd5e1;font-size:12px;"></i>
+    </div>
+  `).join('');
+}
+
+function filterBookings(q) {
+  const lower = q.toLowerCase();
+  renderBookingList(allBookings.filter(b =>
+    b.code.toLowerCase().includes(lower) || b.name.toLowerCase().includes(lower)
+  ));
+}
+
+function selectBooking(b) {
+  selectedBooking = b;
+  renderBookingList(allBookings);
+  const panel = document.getElementById('selected-booking-panel');
+  panel.style.display = 'block';
+  document.getElementById('warn-has-staygroup').style.display = b.hasGroup ? 'flex' : 'none';
+
+  const roomList = b.rooms.map(r =>
+    `<span style="background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">${r.no}</span>`
+  ).join(' ');
+
+  document.getElementById('selected-booking-detail').innerHTML = `
+    <div style="background:#f8fafc;border-radius:8px;padding:12px;">
+      <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Mã booking</div>
+      <div style="font-size:13px;font-weight:700;font-family:monospace;color:#1e3a5f;">${b.code}</div>
+    </div>
+    <div style="background:#f8fafc;border-radius:8px;padding:12px;">
+      <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Khách đại diện</div>
+      <div style="font-size:13px;font-weight:600;color:#1e293b;">${b.name}</div>
+      <div style="font-size:11px;color:#64748b;">${b.phone}</div>
+    </div>
+    <div style="background:#f8fafc;border-radius:8px;padding:12px;">
+      <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Thời gian lưu trú</div>
+      <div style="font-size:13px;font-weight:600;color:#1e293b;">${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}</div>
+      <div style="font-size:11px;color:#64748b;">${b.nights} đêm · ${b.guests} khách</div>
+    </div>
+    <div style="background:#f8fafc;border-radius:8px;padding:12px;">
+      <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Phòng</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">${roomList}</div>
+    </div>
+  `;
+  setNextEnabled(!b.hasGroup);
+  document.getElementById('step-hint').textContent = b.hasGroup ? 'Booking này đã có đoàn lưu trú' : 'Booking đã chọn — Nhấn Tiếp theo để tạo đoàn lưu trú';
+}
+
+function clearBooking() {
+  selectedBooking = null;
+  document.getElementById('selected-booking-panel').style.display = 'none';
+  setNextEnabled(false);
+  document.getElementById('step-hint').textContent = 'Chọn booking cần check-in';
+}
+
+// ── Step 2: Guest management ───────────────────────────────
+function validateGuestForm() {
+  let ok = true;
+  const fields = ['g-name','g-dob','g-doctype','g-docnum'];
+  const msgs   = ['Vui lòng nhập họ và tên','Vui lòng chọn ngày sinh','Vui lòng chọn loại giấy tờ','Vui lòng nhập số giấy tờ'];
+  fields.forEach((f,i) => {
+    const val = document.getElementById(f).value.trim();
+    const err = document.getElementById('err-' + f);
+    if (!val) { err.classList.add('show'); document.getElementById(f).classList.add('error'); ok=false; }
+    else       { err.classList.remove('show'); document.getElementById(f).classList.remove('error'); }
+  });
+  return ok;
+}
+
+function addGuest() {
+  if (!validateGuestForm()) return;
+  const name    = document.getElementById('g-name').value.trim();
+  const dob     = document.getElementById('g-dob').value;
+  const docType = document.getElementById('g-doctype').value;
+  const docNum  = document.getElementById('g-docnum').value.trim();
+
+  // Check duplicate in current session
+  if (stayGuests.find(g => g.docType === docType && g.docNumber === docNum)) {
+    document.getElementById('err-g-docnum').textContent = 'Số giấy tờ này đã được thêm';
+    document.getElementById('err-g-docnum').classList.add('show');
+    return;
+  }
+
+  stayGuests.push({ id: Date.now(), name, dob, docType, docNumber: docNum, isExisting: false });
+  clearGuestForm();
+  renderGuestList();
+  setNextEnabled(true);
+}
+
+function removeGuest(id) {
+  stayGuests = stayGuests.filter(g => g.id !== id);
+  delete assignments[id];
+  renderGuestList();
+  setNextEnabled(stayGuests.length > 0);
+}
+
+function clearGuestForm() {
+  ['g-name','g-dob','g-doctype','g-docnum'].forEach(f => {
+    document.getElementById(f).value = '';
+    document.getElementById(f).classList.remove('error');
+    document.getElementById('err-' + f)?.classList.remove('show');
+  });
+}
+
+function renderGuestList() {
+  const count = stayGuests.length;
+  document.getElementById('guest-count-badge').textContent = count + ' khách';
+  document.getElementById('guest-list-empty').style.display = count ? 'none' : 'block';
+  const items = document.getElementById('guest-list-items');
+  items.innerHTML = stayGuests.map((g,i) => `
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;
+                display:flex;align-items:center;gap:10px;">
+      <div style="width:28px;height:28px;border-radius:50%;background:#dbeafe;
+                  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+                  font-size:12px;font-weight:700;color:#1d4ed8;">${i+1}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:600;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${g.name}</div>
+        <div style="font-size:11px;color:#64748b;">${g.docType} · ${g.docNumber}</div>
+        ${g.isExisting ? '<span style="font-size:10px;background:#fef9c3;color:#92400e;padding:1px 6px;border-radius:99px;">Từ hệ thống</span>' : ''}
+      </div>
+      <button onclick="removeGuest(${g.id})" style="background:none;border:none;cursor:pointer;color:#fca5a5;padding:2px;" title="Xóa">
+        <i class="fa-solid fa-trash" style="font-size:12px;"></i>
+      </button>
+    </div>
+  `).join('');
+}
+
+// ── Step 3: Assignments ────────────────────────────────────
+function renderAssignments() {
+  const rows = document.getElementById('assignment-rows');
+  const capPanel = document.getElementById('room-capacity-panel');
+
+  // Room options from booking
+  const roomOptions = selectedBooking.rooms.map(r =>
+    `<option value="${r.no}">${r.no} — ${r.type} (tối đa ${r.max} người)</option>`
+  ).join('');
+
+  rows.innerHTML = stayGuests.map(g => {
+    const assigned = assignments[g.id] || '';
+    return `
+      <div class="guest-card ${assigned ? 'has-room' : 'no-room'}" id="gcard-${g.id}">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;border-radius:50%;background:${assigned?'#dcfce7':'#fee2e2'};
+                      display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-user" style="color:${assigned?'#16a34a':'#ef4444'};font-size:14px;"></i>
+          </div>
+          <div style="flex:1;">
+            <div style="font-size:13px;font-weight:700;color:#1e293b;">${g.name}</div>
+            <div style="font-size:11px;color:#64748b;">${g.docType} · ${g.docNumber}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <i class="fa-solid fa-arrow-right" style="color:#94a3b8;font-size:12px;"></i>
+            <select onchange="assignRoom(${g.id}, this.value)"
+                    class="form-control" style="width:220px;font-size:12px;">
+              <option value="">— Chọn phòng —</option>
+              ${roomOptions}
+            </select>
+          </div>
+        </div>
+        <div id="cap-err-${g.id}" style="display:none;margin-top:8px;font-size:12px;color:#ef4444;">
+          <i class="fa-solid fa-triangle-exclamation" style="margin-right:4px;"></i>
+          <span></span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Set existing assignments in selects
+  stayGuests.forEach(g => {
+    const sel = document.querySelector(`#gcard-${g.id} select`);
+    if (sel && assignments[g.id]) sel.value = assignments[g.id];
+  });
+
+  renderCapacityPanel();
+  updateAssignProgress();
+}
+
+function assignRoom(guestId, roomNo) {
+  // BR-09.1 / US-10: Check capacity
+  if (roomNo) {
+    const room = selectedBooking.rooms.find(r => r.no === roomNo);
+    const currentCount = Object.entries(assignments).filter(([id, rno]) => rno === roomNo && parseInt(id) !== guestId).length;
+    const capErr = document.getElementById('cap-err-' + guestId);
+
+    if (currentCount >= room.max) {
+      capErr.querySelector('span').textContent =
+        `Phòng ${roomNo} đã đủ ${room.max} người. Không thể thêm khách. (AC-10.1)`;
+      capErr.style.display = 'block';
+      // Reset select
+      const sel = document.querySelector(`#gcard-${guestId} select`);
+      if (sel) sel.value = assignments[guestId] || '';
+      return;
+    } else {
+      capErr.style.display = 'none';
+    }
+  }
+
+  assignments[guestId] = roomNo || undefined;
+  if (!roomNo) delete assignments[guestId];
+
+  // Update card styling
+  const card = document.getElementById('gcard-' + guestId);
+  if (card) {
+    card.className = `guest-card ${roomNo ? 'has-room' : 'no-room'}`;
+    card.querySelector('.fa-user').style.color = roomNo ? '#16a34a' : '#ef4444';
+    card.querySelector('.fa-user').parentElement.style.background = roomNo ? '#dcfce7' : '#fee2e2';
+  }
+
+  renderCapacityPanel();
+  updateAssignProgress();
+}
+
+function renderCapacityPanel() {
+  const panel = document.getElementById('room-capacity-panel');
+  panel.innerHTML = selectedBooking.rooms.map(room => {
+    const assigned = Object.values(assignments).filter(r => r === room.no).length;
+    const pct = Math.min(100, (assigned / room.max) * 100);
+    const color = pct >= 100 ? '#ef4444' : pct >= 50 ? '#f59e0b' : '#16a34a';
+    return `
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="font-weight:700;color:#1e3a5f;font-size:14px;font-family:monospace;">Phòng ${room.no}</span>
+          <span style="font-size:12px;font-weight:600;color:${color};">${assigned}/${room.max} người</span>
+        </div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${room.type} · Tối đa ${room.max} khách</div>
+        <div class="cap-bar">
+          <div class="cap-fill" style="width:${pct}%;background:${color};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateAssignProgress() {
+  const total    = stayGuests.length;
+  const assigned = Object.keys(assignments).length;
+  const pct      = total ? (assigned / total * 100) : 0;
+  document.getElementById('assign-progress-bar').style.width = pct + '%';
+  document.getElementById('assign-progress-text').textContent = `${assigned}/${total} đã phân phòng`;
+}
+
+// ── Step 4: Checklist (AC-11.1) ───────────────────────────
+function runChecklist() {
+  setTimeout(() => {
+    const allInfo = stayGuests.every(g => g.name && g.dob && g.docType && g.docNumber);
+    const allAssigned = stayGuests.every(g => !!assignments[g.id]);
+
+    setCheckItem('chk-guests', allInfo,
+      allInfo ? `${stayGuests.length} khách — đủ thông tin bắt buộc` : 'Có khách thiếu thông tin bắt buộc');
+    setCheckItem('chk-assignments', allAssigned,
+      allAssigned ? `${stayGuests.length} khách — đã phân phòng đầy đủ` : `${stayGuests.length - Object.keys(assignments).length} khách chưa có phòng`);
+
+    const allPass = allInfo && allAssigned;
+    const btn = document.getElementById('btn-confirm-checkin');
+    btn.disabled = !allPass;
+    btn.style.opacity = allPass ? '1' : '.5';
+  }, 800);
+}
+
+function setCheckItem(id, pass, desc) {
+  const item = document.getElementById(id);
+  const icon = item.querySelector('.check-icon');
+  item.className = `check-item ${pass ? 'pass' : 'fail'}`;
+  icon.className = `check-icon ${pass ? 'pass' : 'fail'}`;
+  icon.innerHTML = pass ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-xmark"></i>';
+  item.querySelector('div:last-child div:last-child').textContent = desc;
+}
+
+function renderCheckinSummary() {
+  const b = selectedBooking;
+  const el = document.getElementById('checkin-summary-body');
+  el.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div style="background:#eff6ff;border-radius:8px;padding:10px 12px;">
+        <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">Booking</div>
+        <div style="font-size:13px;font-weight:700;font-family:monospace;color:#1e3a5f;">${b.code}</div>
+        <div style="font-size:12px;color:#374151;">${b.name} · ${b.phone}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div style="background:#f8fafc;border-radius:8px;padding:10px;">
+          <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;margin-bottom:2px;">Check-in</div>
+          <div style="font-size:13px;font-weight:700;color:#1e3a5f;">${fmtDate(b.checkIn)}</div>
+        </div>
+        <div style="background:#f8fafc;border-radius:8px;padding:10px;">
+          <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;margin-bottom:2px;">Check-out</div>
+          <div style="font-size:13px;font-weight:700;color:#1e3a5f;">${fmtDate(b.checkOut)}</div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b;margin-bottom:6px;">Khách & phòng</div>
+        ${stayGuests.map(g => `
+          <div style="display:flex;align-items:center;justify-content:space-between;
+                      padding:8px 10px;background:#f8fafc;border-radius:7px;margin-bottom:4px;">
+            <span style="font-size:13px;font-weight:600;color:#1e293b;">${g.name}</span>
+            <span style="font-size:12px;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:4px;font-weight:700;">
+              Phòng ${assignments[g.id] || '—'}
+            </span>
+          </div>
+        `).join('')}
+      </div>
+      <div style="background:#dcfce7;border-radius:8px;padding:10px 12px;">
+        <div style="font-size:11px;color:#16a34a;font-weight:600;">Sau khi xác nhận:</div>
+        <div style="font-size:12px;color:#374151;margin-top:4px;">
+          • StayGroup → <strong>STAYING</strong><br>
+          • Phòng → <strong>OCCUPIED</strong><br>
+          • Audit log: CHECK_IN được ghi nhận
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function confirmCheckin() {
+  const b = selectedBooking;
+  document.getElementById('confirm-ci-text').innerHTML =
+    `Booking <strong>${b.code}</strong> — ${stayGuests.length} khách, ${b.rooms.length} phòng.`;
+  document.getElementById('modal-confirm-ci').classList.remove('hidden');
+}
+
+function executeCheckin() {
+  const btn = document.getElementById('btn-exec-ci');
+  btn.innerHTML = '<span style="display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;"></span>';
+  btn.disabled = true;
+  setTimeout(() => {
+    document.getElementById('modal-confirm-ci').classList.add('hidden');
+    const b = selectedBooking;
+    document.getElementById('ci-success-details').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Booking</span><strong style="font-family:monospace;color:#1e3a5f;">${b.code}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Đoàn lưu trú</span><span class="badge badge-staying">STAYING</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Phòng</span><strong>${b.rooms.map(r=>'<span style=\'background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:700;\'>'+r.no+'</span>').join(' ')}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Số khách</span><strong>${stayGuests.length} người</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#64748b;">Check-out dự kiến</span><strong>${fmtDate(b.checkOut)}</strong></div>
+      </div>
+    `;
+    document.getElementById('modal-ci-success').classList.remove('hidden');
+  }, 1400);
+}
+
+// ── CCCD Scan (US-07) ──────────────────────────────────────
+function openScanModal() {
+  document.getElementById('scan-loading').style.display = 'none';
+  document.getElementById('scan-result').style.display = 'none';
+  document.getElementById('scan-error').style.display = 'none';
+  document.getElementById('scan-method-area').style.display = 'grid';
+  document.getElementById('scan-footer').innerHTML = '<button onclick="closeScanModal()" class="btn btn-ghost">Nhập tay</button>';
+  document.getElementById('modal-scan').classList.remove('hidden');
+}
+
+function closeScanModal() {
+  document.getElementById('modal-scan').classList.add('hidden');
+}
+
+function startScan(mode) {
+  document.getElementById('scan-method-area').style.display = 'none';
+  document.getElementById('scan-loading').style.display = 'block';
+
+  // Simulate processing time < 3s (AC-07.2)
+  const delay = 1200 + Math.random() * 800;
+  setTimeout(() => {
+    document.getElementById('scan-loading').style.display = 'none';
+
+    // 90% success, 10% error
+    if (Math.random() < 0.1) {
+      document.getElementById('scan-error').style.display = 'block';
+      document.getElementById('scan-footer').innerHTML = `
+        <button onclick="openScanModal()" class="btn btn-ghost">Thử lại</button>
+        <button onclick="closeScanModal()" class="btn btn-primary">Nhập tay</button>
+      `;
+      return;
+    }
+
+    const preset = SCAN_PRESETS[scanPresetIndex % SCAN_PRESETS.length];
+    scanPresetIndex++;
+
+    document.getElementById('scan-name').value           = preset.name;
+    document.getElementById('scan-dob').value            = preset.dob;
+    document.getElementById('scan-doctype-display').value = preset.docType === 'CCCD' ? 'CCCD (Căn cước công dân)' : 'Hộ chiếu';
+    document.getElementById('scan-docnum').value         = preset.docNumber;
+    document.getElementById('scan-result').style.display = 'block';
+    document.getElementById('scan-footer').innerHTML = `
+      <button onclick="closeScanModal()" class="btn btn-ghost">Hủy</button>
+      <button onclick="confirmScan('${preset.docType}','${preset.docNumber}')" class="btn btn-primary">
+        <i class="fa-solid fa-check"></i> Xác nhận & Điền vào form
+      </button>
+    `;
+  }, delay);
+}
+
+function confirmScan(docType, docNumber) {
+  document.getElementById('g-name').value    = document.getElementById('scan-name').value;
+  document.getElementById('g-dob').value     = document.getElementById('scan-dob').value;
+  document.getElementById('g-doctype').value = docType;
+  document.getElementById('g-docnum').value  = docNumber;
+  closeScanModal();
+  checkDuplicate(docNumber);
+}
+
+// ── Duplicate check (US-08) ────────────────────────────────
+function checkDuplicate(docNum) {
+  if (!docNum.trim()) return;
+  const docType = document.getElementById('g-doctype').value;
+  const found = EXISTING_GUESTS.find(g => g.docType === docType && g.docNumber === docNum);
+  if (found) {
+    pendingDupGuest = found;
+    document.getElementById('dup-guest-info').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
+        <div><span style="color:#64748b;">Họ tên:</span> <strong>${found.name}</strong></div>
+        <div><span style="color:#64748b;">Ngày sinh:</span> <strong>${new Date(found.dob).toLocaleDateString('vi-VN')}</strong></div>
+        <div><span style="color:#64748b;">Loại GT:</span> <strong>${found.docType}</strong></div>
+        <div><span style="color:#64748b;">Số GT:</span> <strong style="font-family:monospace;">${found.docNumber}</strong></div>
+      </div>
+    `;
+    document.getElementById('modal-duplicate').classList.remove('hidden');
+  }
+}
+
+function useDuplicate() {
+  if (!pendingDupGuest) return;
+  document.getElementById('g-name').value    = pendingDupGuest.name;
+  document.getElementById('g-dob').value     = pendingDupGuest.dob;
+  document.getElementById('g-doctype').value = pendingDupGuest.docType;
+  document.getElementById('g-docnum').value  = pendingDupGuest.docNumber;
+  // Mark as existing
+  document.getElementById('modal-duplicate').classList.add('hidden');
+  pendingDupGuest = null;
+}
+
+function rejectDuplicate() {
+  document.getElementById('modal-duplicate').classList.add('hidden');
+  pendingDupGuest = null;
+}
+
+// ── Utils ──────────────────────────────────────────────────
+function fmtDate(s) {
+  if (!s) return '—';
+  return new Date(s).toLocaleDateString('vi-VN');
+}
+
+// spin keyframe
+const st = document.createElement('style');
+st.textContent = '@keyframes spin{to{transform:rotate(360deg);}} .warning-banner{display:flex;align-items:center;gap:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 14px;font-size:13px;color:#92400e;}';
+document.head.appendChild(st);
+</script>
+</body>
+</html>

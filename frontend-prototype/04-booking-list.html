@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Danh sách booking — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .filter-tab { padding:6px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid #e2e8f0;background:#fff;color:#64748b;transition:all .15s; }
+    .filter-tab.active { background:#1e3a5f;color:#fff;border-color:#1e3a5f; }
+    .filter-tab:hover:not(.active) { background:#f8fafc; }
+    .action-btn { padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#374151;transition:all .15s;display:inline-flex;align-items:center;gap:4px; }
+    .action-btn:hover { background:#f1f5f9; }
+    .action-btn.primary { background:#eff6ff;color:#2563eb;border-color:#bfdbfe; }
+    .action-btn.danger  { background:#fef2f2;color:#ef4444;border-color:#fca5a5; }
+    .action-btn.success { background:#f0fdf4;color:#16a34a;border-color:#86efac; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar"></aside>
+  <div class="main-area">
+    <header class="topbar">
+      <div>
+        <div class="page-title" style="font-size:16px;">Danh sách booking</div>
+        <div class="page-subtitle">Quản lý tất cả đơn đặt phòng</div>
+      </div>
+      <a href="03-booking-search.html" class="btn btn-primary">
+        <i class="fa-solid fa-plus"></i> Đặt phòng mới
+      </a>
+    </header>
+
+    <div class="page-content">
+      <!-- Stats -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;">
+        <div class="stat-card" style="padding:14px 18px;display:flex;align-items:center;gap:14px;">
+          <div class="stat-icon" style="background:#dbeafe;color:#2563eb;"><i class="fa-solid fa-calendar-check"></i></div>
+          <div><div class="stat-label">Tổng booking</div><div class="stat-value" id="stat-total">—</div></div>
+        </div>
+        <div class="stat-card" style="padding:14px 18px;display:flex;align-items:center;gap:14px;">
+          <div class="stat-icon" style="background:#dcfce7;color:#16a34a;"><i class="fa-solid fa-clock"></i></div>
+          <div><div class="stat-label">Chờ check-in</div><div class="stat-value" id="stat-booked">—</div></div>
+        </div>
+        <div class="stat-card" style="padding:14px 18px;display:flex;align-items:center;gap:14px;">
+          <div class="stat-icon" style="background:#f1f5f9;color:#64748b;"><i class="fa-solid fa-ban"></i></div>
+          <div><div class="stat-label">Đã hủy</div><div class="stat-value" id="stat-cancelled">—</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <!-- Filter bar -->
+        <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="filter-tab active" id="ftab-all"       onclick="setFilter('all',this)">Tất cả</button>
+            <button class="filter-tab"        id="ftab-BOOKED"    onclick="setFilter('BOOKED',this)">Chờ check-in</button>
+            <button class="filter-tab"        id="ftab-CANCELLED" onclick="setFilter('CANCELLED',this)">Đã hủy</button>
+          </div>
+          <div style="position:relative;margin-left:auto;">
+            <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:12px;"></i>
+            <input type="text" id="search-input" placeholder="Tìm mã booking, tên khách..."
+                   oninput="applyFilter()" class="form-control" style="padding-left:32px;width:260px;font-size:13px;" />
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mã booking</th>
+                <th>Khách đại diện</th>
+                <th>Phòng</th>
+                <th>Check-in</th>
+                <th>Check-out</th>
+                <th>Số đêm</th>
+                <th>Cọc</th>
+                <th>Trạng thái</th>
+                <th>Tạo lúc</th>
+                <th>Hành động</th>
+              </tr>
+            </thead>
+            <tbody id="booking-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #f1f5f9;">
+          <span style="font-size:12px;color:#64748b;" id="pagination-info">Hiển thị 0 kết quả</span>
+          <div style="display:flex;gap:4px;" id="pagination-btns"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Detail modal -->
+<div id="modal-detail" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:520px;">
+    <div class="modal-header">
+      <h3 style="font-size:16px;font-weight:700;margin:0;"><i class="fa-solid fa-calendar" style="color:#c9a84c;margin-right:7px;"></i>Chi tiết booking</h3>
+      <button onclick="document.getElementById('modal-detail').classList.add('hidden')" style="background:none;border:none;cursor:pointer;font-size:17px;color:#94a3b8;"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+    <div class="modal-footer">
+      <button onclick="document.getElementById('modal-detail').classList.add('hidden')" class="btn btn-ghost">Đóng</button>
+      <a href="05-checkin.html" class="btn btn-primary"><i class="fa-solid fa-right-to-bracket"></i> Check-in</a>
+    </div>
+  </div>
+</div>
+
+<!-- Cancel modal (OQ-2: có trong MVP) -->
+<div id="modal-cancel" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-header">
+      <h3 style="font-size:16px;font-weight:700;margin:0;color:#ef4444;"><i class="fa-solid fa-ban" style="margin-right:7px;"></i>Hủy booking</h3>
+      <button onclick="document.getElementById('modal-cancel').classList.add('hidden')" style="background:none;border:none;cursor:pointer;font-size:17px;color:#94a3b8;"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:#64748b;margin-bottom:14px;">Booking <strong id="cancel-code"></strong> sẽ bị hủy. Hành động này không thể hoàn tác.</p>
+      <div class="form-group">
+        <label class="form-label">Lý do hủy <span class="req">*</span></label>
+        <textarea id="cancel-reason" class="form-control" rows="3" placeholder="Nhập lý do hủy booking..."></textarea>
+        <p class="form-error" id="err-cancel-reason">Vui lòng nhập lý do hủy</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="document.getElementById('modal-cancel').classList.add('hidden')" class="btn btn-ghost">Hủy bỏ</button>
+      <button onclick="confirmCancel()" class="btn btn-danger"><i class="fa-solid fa-ban"></i> Xác nhận hủy booking</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cancel success toast -->
+<div id="cancel-toast" style="position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);display:none;align-items:center;gap:10px;z-index:99;">
+  <i class="fa-solid fa-circle-check" style="color:#22c55e;"></i>
+  <span id="toast-msg">Đã hủy booking</span>
+</div>
+
+<script>window.ACTIVE_PAGE = 'booking-list';</script>
+<script src="shared/nav.js"></script>
+<script>
+const ALL_BOOKINGS = [
+  { code:'BK-20260623-0044', name:'Phạm Thị Lan',    phone:'0901234567', rooms:['401'],       checkIn:'2026-06-23', checkOut:'2026-06-26', nights:3, deposit:2000000, status:'BOOKED',    createdAt:'2026-06-23 09:42' },
+  { code:'BK-20260623-0043', name:'Lê Minh Tuấn',    phone:'0912345678', rooms:['301'],       checkIn:'2026-06-23', checkOut:'2026-06-25', nights:2, deposit:0,       status:'BOOKED',    createdAt:'2026-06-23 09:15' },
+  { code:'BK-20260623-0042', name:'Nguyễn Văn Bình', phone:'0923456789', rooms:['105'],       checkIn:'2026-06-23', checkOut:'2026-06-24', nights:1, deposit:0,       status:'BOOKED',    createdAt:'2026-06-23 08:50' },
+  { code:'BK-20260623-0041', name:'Trần Thị Hoa',    phone:'0934567890', rooms:['201','202'], checkIn:'2026-06-23', checkOut:'2026-06-27', nights:4, deposit:500000,  status:'BOOKED',    createdAt:'2026-06-23 08:20' },
+  { code:'BK-20260622-0040', name:'Vũ Đức Anh',      phone:'0945678901', rooms:['303'],       checkIn:'2026-06-22', checkOut:'2026-06-24', nights:2, deposit:300000,  status:'BOOKED',    createdAt:'2026-06-22 15:30' },
+  { code:'BK-20260621-0039', name:'Hoàng Thị Mai',   phone:'0956789012', rooms:['204','210'], checkIn:'2026-06-21', checkOut:'2026-06-23', nights:2, deposit:1000000, status:'BOOKED',    createdAt:'2026-06-21 11:00' },
+  { code:'BK-20260620-0037', name:'Bùi Văn Cường',   phone:'0967890123', rooms:['402'],       checkIn:'2026-06-20', checkOut:'2026-06-22', nights:2, deposit:500000,  status:'CANCELLED', createdAt:'2026-06-20 09:00', cancelReason:'Khách thay đổi kế hoạch' },
+  { code:'BK-20260619-0036', name:'Nguyễn Thị Dung', phone:'0978901234', rooms:['103'],       checkIn:'2026-06-19', checkOut:'2026-06-21', nights:2, deposit:0,       status:'CANCELLED', createdAt:'2026-06-19 14:20', cancelReason:'Không liên lạc được' },
+  { code:'BK-20260618-0035', name:'Trần Văn Đức',    phone:'0989012345', rooms:['207'],       checkIn:'2026-06-18', checkOut:'2026-06-20', nights:2, deposit:200000,  status:'BOOKED',    createdAt:'2026-06-18 10:00' },
+  { code:'BK-20260617-0034', name:'Lê Thị Hằng',    phone:'0990123456', rooms:['404'],       checkIn:'2026-06-17', checkOut:'2026-06-19', nights:2, deposit:1000000, status:'BOOKED',    createdAt:'2026-06-17 16:00' },
+];
+
+let currentFilter = 'all';
+let currentPage   = 1;
+const PAGE_SIZE   = 7;
+let cancelTarget  = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  updateStats();
+  applyFilter();
+});
+
+function updateStats() {
+  document.getElementById('stat-total').textContent     = ALL_BOOKINGS.length;
+  document.getElementById('stat-booked').textContent    = ALL_BOOKINGS.filter(b=>b.status==='BOOKED').length;
+  document.getElementById('stat-cancelled').textContent = ALL_BOOKINGS.filter(b=>b.status==='CANCELLED').length;
+}
+
+function setFilter(f, el) {
+  currentFilter = f; currentPage = 1;
+  document.querySelectorAll('.filter-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  applyFilter();
+}
+
+function applyFilter() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  let list = ALL_BOOKINGS;
+  if (currentFilter !== 'all') list = list.filter(b => b.status === currentFilter);
+  if (q) list = list.filter(b => b.code.toLowerCase().includes(q) || b.name.toLowerCase().includes(q) || b.phone.includes(q));
+  renderTable(list);
+}
+
+function renderTable(list) {
+  const start = (currentPage-1)*PAGE_SIZE, end = start+PAGE_SIZE;
+  const page  = list.slice(start, end);
+  document.getElementById('pagination-info').textContent = `Hiển thị ${start+1}–${Math.min(end,list.length)} / ${list.length} booking`;
+
+  document.getElementById('booking-tbody').innerHTML = page.length ? page.map(b => `
+    <tr style="${b.status==='CANCELLED'?'opacity:.6':''}">
+      <td><span style="font-family:monospace;font-weight:700;font-size:12px;color:#1e3a5f;">${b.code}</span></td>
+      <td>
+        <div style="font-weight:600;color:#1e293b;">${b.name}</div>
+        <div style="font-size:11px;color:#64748b;">${b.phone}</div>
+      </td>
+      <td><div style="display:flex;gap:3px;flex-wrap:wrap;">${b.rooms.map(r=>`<span style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600;">${r}</span>`).join('')}</div></td>
+      <td style="white-space:nowrap;">${fmtD(b.checkIn)}</td>
+      <td style="white-space:nowrap;">${fmtD(b.checkOut)}</td>
+      <td style="text-align:center;font-weight:600;">${b.nights}</td>
+      <td style="white-space:nowrap;">${b.deposit ? b.deposit.toLocaleString('vi-VN')+'₫' : '<span style="color:#94a3b8;">—</span>'}</td>
+      <td>${b.status==='BOOKED'
+        ? '<span class="badge badge-booked">Đã đặt</span>'
+        : '<span class="badge badge-cancelled">Đã hủy</span>'}</td>
+      <td style="font-size:11px;color:#64748b;white-space:nowrap;">${b.createdAt.split(' ')[1] || b.createdAt}</td>
+      <td>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button onclick="openDetail('${b.code}')" class="action-btn primary"><i class="fa-solid fa-eye"></i></button>
+          ${b.status==='BOOKED' ? `
+            <a href="05-checkin.html" class="action-btn success"><i class="fa-solid fa-right-to-bracket"></i> Check-in</a>
+            <button onclick="openCancel('${b.code}')" class="action-btn danger"><i class="fa-solid fa-ban"></i></button>
+          ` : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('') : `<tr><td colspan="10" style="text-align:center;padding:32px;color:#94a3b8;">Không có kết quả</td></tr>`;
+
+  // Pagination buttons
+  const totalPages = Math.ceil(list.length / PAGE_SIZE);
+  const btns = document.getElementById('pagination-btns');
+  btns.innerHTML = Array.from({length:totalPages},(_,i)=>`
+    <button onclick="currentPage=${i+1};applyFilter()" style="width:32px;height:32px;border-radius:6px;border:1px solid ${currentPage===i+1?'#1e3a5f':'#e2e8f0'};background:${currentPage===i+1?'#1e3a5f':'#fff'};color:${currentPage===i+1?'#fff':'#374151'};font-size:12px;font-weight:600;cursor:pointer;">${i+1}</button>
+  `).join('');
+}
+
+function openDetail(code) {
+  const b = ALL_BOOKINGS.find(x=>x.code===code);
+  document.getElementById('detail-body').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+      ${[['Mã booking',`<span style="font-family:monospace;font-weight:700;color:#1e3a5f;">${b.code}</span>`],
+         ['Trạng thái', b.status==='BOOKED'?'<span class="badge badge-booked">Đã đặt</span>':'<span class="badge badge-cancelled">Đã hủy</span>'],
+         ['Khách đại diện',`<strong>${b.name}</strong>`],['Điện thoại',b.phone],
+         ['Phòng',b.rooms.map(r=>`<span style="background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;">${r}</span>`).join(' ')],
+         ['Số đêm',`<strong>${b.nights} đêm</strong>`],
+         ['Check-in',fmtD(b.checkIn)],['Check-out',fmtD(b.checkOut)],
+         ['Tiền cọc', b.deposit ? `<strong style="color:#16a34a;">${b.deposit.toLocaleString('vi-VN')}₫</strong>` : '—'],
+         ['Tạo lúc',b.createdAt],
+         ...(b.cancelReason ? [['Lý do hủy',`<span style="color:#ef4444;">${b.cancelReason}</span>`]] : [])
+        ].map(([k,v])=>`<div style="background:#f8fafc;border-radius:8px;padding:10px 12px;"><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">${k}</div><div style="font-size:13px;">${v}</div></div>`).join('')}
+    </div>`;
+  document.getElementById('modal-detail').classList.remove('hidden');
+}
+
+function openCancel(code) {
+  cancelTarget = code;
+  document.getElementById('cancel-code').textContent = code;
+  document.getElementById('cancel-reason').value = '';
+  document.getElementById('err-cancel-reason').classList.remove('show');
+  document.getElementById('modal-cancel').classList.remove('hidden');
+}
+
+function confirmCancel() {
+  const reason = document.getElementById('cancel-reason').value.trim();
+  if (!reason) { document.getElementById('err-cancel-reason').classList.add('show'); return; }
+  const b = ALL_BOOKINGS.find(x=>x.code===cancelTarget);
+  if (b) { b.status='CANCELLED'; b.cancelReason=reason; }
+  document.getElementById('modal-cancel').classList.add('hidden');
+  updateStats(); applyFilter();
+  const t=document.getElementById('cancel-toast');
+  document.getElementById('toast-msg').textContent=`Đã hủy ${cancelTarget}`;
+  t.style.display='flex'; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none',3000);
+}
+
+function fmtD(s) { return s ? new Date(s).toLocaleDateString('vi-VN') : '—'; }
+</script>
+</body>
+</html>

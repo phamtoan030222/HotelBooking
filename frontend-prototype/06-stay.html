@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đoàn lưu trú — Hotel PMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .tab-btn {
+      padding:9px 18px; border-radius:8px; font-size:13px; font-weight:600;
+      cursor:pointer; border:none; background:transparent; color:#64748b;
+      transition:all .15s; display:flex; align-items:center; gap:7px;
+    }
+    .tab-btn:hover  { background:#f1f5f9; color:#1e293b; }
+    .tab-btn.active { background:#1e3a5f; color:#fff; }
+
+    .service-row {
+      display:flex; align-items:center; gap:12px; padding:11px 14px;
+      border:1px solid #e2e8f0; border-radius:9px;
+      transition:border-color .15s;
+    }
+    .service-row:hover { border-color:#93c5fd; }
+    .service-row.paid  { background:#f0fdf4; border-color:#86efac; }
+
+    .transfer-timeline {
+      display:flex; flex-direction:column; gap:0;
+    }
+    .transfer-item {
+      display:flex; gap:12px; padding-bottom:16px; position:relative;
+    }
+    .transfer-item::before {
+      content:''; position:absolute; left:15px; top:32px; bottom:0;
+      width:2px; background:#e2e8f0;
+    }
+    .transfer-item:last-child::before { display:none; }
+    .transfer-dot {
+      width:32px; height:32px; border-radius:50%; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center; font-size:12px;
+      background:#dbeafe; color:#1d4ed8; border:2px solid #93c5fd; z-index:1;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar"></aside>
+
+  <div class="main-area">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div>
+          <div class="page-title" style="font-size:16px;" id="hdr-title">Đoàn lưu trú</div>
+          <div class="page-subtitle" id="hdr-sub">Quản lý trong kỳ lưu trú</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="badge badge-staying" style="font-size:12px;padding:5px 12px;">
+          <i class="fa-solid fa-circle-dot" style="margin-right:4px;"></i>Đang lưu trú
+        </span>
+        <a href="07-checkout.html" class="btn btn-warning">
+          <i class="fa-solid fa-right-from-bracket"></i> Check-out & Thanh toán
+        </a>
+      </div>
+    </header>
+
+    <div class="page-content">
+
+      <!-- ── Stay group info bar ─────────────────────── -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-body" style="padding:14px 20px;">
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:center;">
+            <div>
+              <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">Booking</div>
+              <div style="font-size:13px;font-weight:700;font-family:monospace;color:#1e3a5f;" id="info-code">—</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">Khách đại diện</div>
+              <div style="font-size:13px;font-weight:600;color:#1e293b;" id="info-rep">—</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">Check-in</div>
+              <div style="font-size:13px;font-weight:600;color:#1e293b;" id="info-ci">—</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">Check-out (dự kiến)</div>
+              <div style="font-size:13px;font-weight:600;color:#ef4444;" id="info-co">—</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">Phòng đang dùng</div>
+              <div id="info-rooms" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Tabs ───────────────────────────────────── -->
+      <div style="display:flex;gap:6px;margin-bottom:18px;background:#f8fafc;padding:6px;border-radius:10px;width:fit-content;border:1px solid #e2e8f0;">
+        <button class="tab-btn active" id="tab-guests"   onclick="switchTab('guests')">
+          <i class="fa-solid fa-users"></i> Khách lưu trú
+          <span id="badge-guests" style="background:rgba(255,255,255,.2);padding:1px 6px;border-radius:99px;font-size:10px;">0</span>
+        </button>
+        <button class="tab-btn" id="tab-add-guest" onclick="switchTab('add-guest')">
+          <i class="fa-solid fa-user-plus"></i> Thêm khách
+        </button>
+        <button class="tab-btn" id="tab-transfer" onclick="switchTab('transfer')">
+          <i class="fa-solid fa-right-left"></i> Chuyển phòng
+        </button>
+        <button class="tab-btn" id="tab-services" onclick="switchTab('services')">
+          <i class="fa-solid fa-concierge-bell"></i> Dịch vụ
+          <span id="badge-services" style="background:rgba(255,255,255,.2);padding:1px 6px;border-radius:99px;font-size:10px;">0</span>
+        </button>
+      </div>
+
+      <!-- ══ TAB: Khách lưu trú ══════════════════════ -->
+      <div id="panel-guests">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-list-ul" style="color:#c9a84c;margin-right:6px;"></i>Danh sách khách</h3>
+            <button onclick="switchTab('add-guest')" class="btn btn-primary btn-sm">
+              <i class="fa-solid fa-user-plus"></i> Thêm khách
+            </button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Họ và tên</th>
+                  <th>Ngày sinh</th>
+                  <th>Giấy tờ</th>
+                  <th>Số giấy tờ</th>
+                  <th>Phòng</th>
+                  <th>Hành động</th>
+                </tr>
+              </thead>
+              <tbody id="guests-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ TAB: Thêm khách (US-12) ════════════════ -->
+      <div id="panel-add-guest" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 320px;gap:18px;">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-user-plus" style="color:#c9a84c;margin-right:6px;"></i>Thêm khách mới vào đoàn</h3>
+              <div style="display:flex;gap:8px;">
+                <span class="badge badge-staying" style="font-size:11px;">Chỉ khi STAYING</span>
+                <button onclick="openAddGuestScan()" class="btn btn-ghost btn-sm">
+                  <i class="fa-solid fa-id-card" style="color:#7c3aed;"></i> Quét CCCD
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                <div class="form-group" style="margin-bottom:0;grid-column:1/-1;">
+                  <label class="form-label">Họ và tên đầy đủ <span class="req">*</span></label>
+                  <input type="text" id="ag-name" class="form-control" placeholder="Nhập họ và tên" />
+                  <p class="form-error" id="err-ag-name">Vui lòng nhập họ và tên</p>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Ngày sinh <span class="req">*</span></label>
+                  <input type="date" id="ag-dob" class="form-control" />
+                  <p class="form-error" id="err-ag-dob">Vui lòng chọn ngày sinh</p>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Loại giấy tờ <span class="req">*</span></label>
+                  <select id="ag-doctype" class="form-control">
+                    <option value="">— Chọn —</option>
+                    <option value="CCCD">CCCD</option>
+                    <option value="HO_CHIEU">Hộ chiếu</option>
+                  </select>
+                  <p class="form-error" id="err-ag-doctype">Vui lòng chọn loại giấy tờ</p>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Số giấy tờ <span class="req">*</span></label>
+                  <input type="text" id="ag-docnum" class="form-control" placeholder="012345678901" />
+                  <p class="form-error" id="err-ag-docnum">Vui lòng nhập số giấy tờ</p>
+                </div>
+                <!-- AC-12.3: phòng bắt buộc -->
+                <div class="form-group" style="margin-bottom:0;grid-column:1/-1;">
+                  <label class="form-label">Phân phòng <span class="req">*</span>
+                    <span style="color:#94a3b8;font-weight:400;font-size:11px;">(AC-12.3: bắt buộc)</span>
+                  </label>
+                  <select id="ag-room" class="form-control">
+                    <option value="">— Chọn phòng —</option>
+                  </select>
+                  <p class="form-error" id="err-ag-room">Phải phân phòng trước khi lưu</p>
+                </div>
+              </div>
+              <div style="margin-top:16px;display:flex;gap:8px;">
+                <button onclick="addGuestToStay()" class="btn btn-primary" style="flex:1;">
+                  <i class="fa-solid fa-plus"></i> Thêm vào đoàn
+                </button>
+                <button onclick="clearAddGuestForm()" class="btn btn-ghost">Xóa form</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Capacity panel -->
+          <div class="card" style="position:sticky;top:16px;">
+            <div class="card-header">
+              <h3 class="card-title" style="font-size:13px;"><i class="fa-solid fa-door-open" style="color:#c9a84c;margin-right:5px;"></i>Sức chứa phòng</h3>
+            </div>
+            <div id="add-guest-cap-panel" style="padding:10px;display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ TAB: Chuyển phòng (US-13) ══════════════ -->
+      <div id="panel-transfer" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
+
+          <!-- Transfer form -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-right-left" style="color:#c9a84c;margin-right:6px;"></i>Chuyển phòng cho khách</h3>
+              <span style="font-size:11px;color:#64748b;">OQ-1: Cho phép chuyển ngoài booking gốc</span>
+            </div>
+            <div class="card-body">
+              <div style="display:flex;flex-direction:column;gap:14px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Chọn khách <span class="req">*</span></label>
+                  <select id="tr-guest" class="form-control" onchange="onTransferGuestChange()">
+                    <option value="">— Chọn khách cần chuyển —</option>
+                  </select>
+                </div>
+
+                <div id="tr-from-room-display" style="display:none;background:#fee2e2;border:1px solid #fca5a5;border-radius:9px;padding:12px;">
+                  <div style="font-size:11px;color:#b91c1c;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Phòng hiện tại</div>
+                  <div style="font-size:18px;font-weight:800;color:#b91c1c;font-family:monospace;" id="tr-from-room">—</div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:center;">
+                  <i class="fa-solid fa-arrow-down" style="color:#94a3b8;font-size:18px;"></i>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Phòng đích <span class="req">*</span></label>
+                  <select id="tr-to-room" class="form-control">
+                    <option value="">— Chọn phòng đích —</option>
+                  </select>
+                  <p class="form-error" id="err-tr-room">Vui lòng chọn phòng đích</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Lý do chuyển phòng</label>
+                  <textarea id="tr-reason" class="form-control" rows="2"
+                            placeholder="Khách yêu cầu tầng cao hơn, phòng bị sự cố..."></textarea>
+                </div>
+
+                <button onclick="submitTransfer()" class="btn btn-warning" style="width:100%;">
+                  <i class="fa-solid fa-right-left"></i> Xác nhận chuyển phòng
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transfer history -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left" style="color:#c9a84c;margin-right:6px;"></i>Lịch sử chuyển phòng</h3>
+            </div>
+            <div class="card-body" id="transfer-history">
+              <div class="empty-state" style="padding:32px 16px;">
+                <i class="fa-solid fa-right-left" style="font-size:28px;"></i>
+                <p>Chưa có lịch sử chuyển phòng</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ TAB: Dịch vụ phát sinh (US-14) ═════════ -->
+      <div id="panel-services" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start;">
+
+          <!-- Service list -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fa-solid fa-receipt" style="color:#c9a84c;margin-right:6px;"></i>Danh sách dịch vụ</h3>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="font-size:13px;color:#64748b;">Tổng:
+                  <strong style="color:#1e3a5f;" id="service-total-display">0₫</strong>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="service-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+
+              <!-- Add service form (AC-14.1) -->
+              <div style="border-top:2px dashed #e2e8f0;padding-top:16px;">
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b;margin-bottom:12px;">
+                  <i class="fa-solid fa-plus" style="margin-right:4px;color:#c9a84c;"></i>Thêm dịch vụ mới
+                </div>
+                <div style="display:grid;grid-template-columns:2fr 80px 120px 140px auto;gap:10px;align-items:end;">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" style="font-size:11px;">Tên dịch vụ <span class="req">*</span></label>
+                    <input type="text" id="svc-name" class="form-control" placeholder="Minibar, Giặt ủi..." />
+                    <p class="form-error" id="err-svc-name">Bắt buộc</p>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" style="font-size:11px;">Số lượng</label>
+                    <input type="number" id="svc-qty" class="form-control" value="1" min="1" />
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" style="font-size:11px;">Đơn giá (₫)</label>
+                    <input type="number" id="svc-price" class="form-control" placeholder="50000" min="0" />
+                    <p class="form-error" id="err-svc-price">Bắt buộc</p>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" style="font-size:11px;">Phòng (tùy chọn)</label>
+                    <select id="svc-room" class="form-control"></select>
+                  </div>
+                  <button onclick="addService()" class="btn btn-primary" style="white-space:nowrap;flex-shrink:0;">
+                    <i class="fa-solid fa-plus"></i> Thêm
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Service summary -->
+          <div class="card" style="position:sticky;top:16px;">
+            <div class="card-header">
+              <h3 class="card-title" style="font-size:13px;"><i class="fa-solid fa-calculator" style="color:#c9a84c;margin-right:5px;"></i>Tổng kết</h3>
+            </div>
+            <div class="card-body">
+              <div id="service-summary-rows" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;font-size:13px;"></div>
+              <div style="border-top:2px solid #1e3a5f;padding-top:12px;display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-weight:700;color:#1e3a5f;">TỔNG DỊCH VỤ</span>
+                <span style="font-size:18px;font-weight:800;color:#1e3a5f;" id="svc-grand-total">0₫</span>
+              </div>
+              <a href="07-checkout.html" class="btn btn-warning btn-lg" style="width:100%;justify-content:center;margin-top:14px;">
+                <i class="fa-solid fa-right-from-bracket"></i> Check-out & Thanh toán
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div>
+</div>
+
+<!-- ── Toast notification ──────────────────────────────── -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;
+     padding:12px 18px;border-radius:10px;font-size:13px;font-weight:600;
+     box-shadow:0 8px 24px rgba(0,0,0,.2);display:none;align-items:center;gap:10px;z-index:99;">
+  <i id="toast-icon" class="fa-solid fa-circle-check" style="color:#22c55e;"></i>
+  <span id="toast-msg">Thành công</span>
+</div>
+
+<!-- ── Scan modal (quick version) ─────────────────────── -->
+<div id="modal-scan-ag" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:380px;">
+    <div class="modal-header">
+      <h3 style="font-size:15px;font-weight:700;margin:0;"><i class="fa-solid fa-id-card" style="color:#7c3aed;margin-right:7px;"></i>Quét CCCD nhanh</h3>
+      <button onclick="document.getElementById('modal-scan-ag').classList.add('hidden')" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:17px;"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" style="text-align:center;">
+      <div style="width:100%;height:140px;background:#0f172a;border-radius:10px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;margin-bottom:14px;">
+        <div style="position:absolute;left:15%;top:15%;width:70%;height:70%;border:2px solid rgba(34,211,238,.6);border-radius:4px;"></div>
+        <div style="position:absolute;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,#22d3ee,transparent);animation:scanAnim 1.8s ease-in-out infinite;"></div>
+        <span style="color:#22d3ee;font-size:12px;position:absolute;bottom:10px;">
+          <i class="fa-solid fa-spinner" style="animation:spin .8s linear infinite;margin-right:4px;"></i>Đang quét...
+        </span>
+      </div>
+      <p style="font-size:12px;color:#64748b;">Đang mô phỏng FPT.AI eKYC...</p>
+    </div>
+    <div class="modal-footer">
+      <button onclick="document.getElementById('modal-scan-ag').classList.add('hidden')" class="btn btn-ghost">Hủy</button>
+      <button onclick="fillScanData()" class="btn btn-primary"><i class="fa-solid fa-check"></i> Điền dữ liệu mẫu</button>
+    </div>
+  </div>
+</div>
+
+<script>window.ACTIVE_PAGE = 'stay';</script>
+<script src="shared/nav.js"></script>
+<script>
+// ── Mock stay group ─────────────────────────────────────────
+const STAY = {
+  id:'SG-001', bookingCode:'BK-20260623-0041',
+  repName:'Trần Thị Hoa', repPhone:'0934567890',
+  checkIn:'2026-06-23', checkOut:'2026-06-27', nights:4,
+  status:'STAYING',
+  rooms:[
+    { no:'201', type:'Superior', max:2, price:700000, floor:2 },
+    { no:'202', type:'Superior', max:2, price:700000, floor:2 },
+  ],
+  deposit: 500000,
+};
+
+// Mutable state
+let guests = [
+  { id:1, name:'Trần Thị Hoa',   dob:'1985-08-22', docType:'CCCD',    docNumber:'038180012345', room:'201' },
+  { id:2, name:'Trần Văn Nam',   dob:'1983-05-15', docType:'CCCD',    docNumber:'038180067890', room:'201' },
+  { id:3, name:'Trần Thị Linh',  dob:'2012-03-08', docType:'CCCD',    docNumber:'123456789012', room:'202' },
+];
+
+let services = [
+  { id:1, name:'Minibar',   qty:3, unitPrice:50000,  room:'201', isPaid:false, createdAt:'23/06 14:30' },
+  { id:2, name:'Giặt ủi',  qty:2, unitPrice:80000,  room:'202', isPaid:false, createdAt:'24/06 09:15' },
+  { id:3, name:'Room service', qty:1, unitPrice:150000, room:'201', isPaid:true,  createdAt:'22/06 21:00' },
+];
+
+let transferHistory = [];
+
+// ── Init ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  // Info bar
+  document.getElementById('hdr-title').textContent = `Đoàn lưu trú — ${STAY.bookingCode}`;
+  document.getElementById('info-code').textContent = STAY.bookingCode;
+  document.getElementById('info-rep').innerHTML = `${STAY.repName}<br><span style="font-size:11px;color:#64748b;">${STAY.repPhone}</span>`;
+  document.getElementById('info-ci').textContent = fmtD(STAY.checkIn);
+  document.getElementById('info-co').textContent = fmtD(STAY.checkOut);
+  document.getElementById('info-rooms').innerHTML = STAY.rooms.map(r =>
+    `<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;">${r.no}</span>`
+  ).join(' ');
+
+  // Room options for add-guest and service
+  const roomOpts = '<option value="">— Toàn đoàn —</option>' +
+    STAY.rooms.map(r => `<option value="${r.no}">${r.no} (${r.type}, tối đa ${r.max} người)</option>`).join('');
+  document.getElementById('ag-room').innerHTML = roomOpts.replace('— Toàn đoàn —','— Chọn phòng —');
+  document.getElementById('svc-room').innerHTML = roomOpts;
+
+  // Transfer guest options
+  document.getElementById('tr-to-room').innerHTML =
+    '<option value="">— Chọn phòng đích —</option>' +
+    STAY.rooms.map(r => `<option value="${r.no}">${r.no} — ${r.type}</option>`).join('');
+
+  renderGuestsTab();
+  renderServicesTab();
+  renderCapForAddGuest();
+});
+
+// ── Tab switching ──────────────────────────────────────────
+function switchTab(t) {
+  ['guests','add-guest','transfer','services'].forEach(id => {
+    document.getElementById('tab-' + id).classList.toggle('active', id === t);
+    document.getElementById('panel-' + id).style.display = id === t ? 'block' : 'none';
+  });
+}
+
+// ── Tab 1: Guests ──────────────────────────────────────────
+function renderGuestsTab() {
+  document.getElementById('badge-guests').textContent = guests.length;
+  document.getElementById('guests-table-body').innerHTML = guests.map((g,i) => `
+    <tr>
+      <td style="font-weight:600;color:#94a3b8;">${i+1}</td>
+      <td>
+        <div style="font-weight:600;color:#1e293b;">${g.name}</div>
+      </td>
+      <td>${new Date(g.dob).toLocaleDateString('vi-VN')}</td>
+      <td><span class="badge ${g.docType==='CCCD'?'badge-booked':'badge-not-checkin'}">${g.docType}</span></td>
+      <td style="font-family:monospace;font-size:12px;">${g.docNumber}</td>
+      <td>
+        <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;">
+          ${g.room}
+        </span>
+      </td>
+      <td>
+        <button onclick="prefillTransfer(${g.id})" class="btn btn-ghost btn-sm">
+          <i class="fa-solid fa-right-left"></i> Chuyển phòng
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ── Tab 2: Add guest (US-12) ───────────────────────────────
+function renderCapForAddGuest() {
+  const panel = document.getElementById('add-guest-cap-panel');
+  panel.innerHTML = STAY.rooms.map(room => {
+    const cnt = guests.filter(g => g.room === room.no).length;
+    const pct = Math.min(100, cnt/room.max*100);
+    const full = cnt >= room.max;
+    return `
+      <div style="background:#f8fafc;border:1px solid ${full?'#fca5a5':'#e2e8f0'};border-radius:8px;padding:10px 12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+          <span style="font-weight:700;font-family:monospace;color:#1e3a5f;">Phòng ${room.no}</span>
+          <span style="font-size:12px;font-weight:600;color:${full?'#ef4444':'#16a34a'};">${cnt}/${room.max}</span>
+        </div>
+        <div class="cap-bar" style="height:4px;">
+          <div class="cap-fill" style="width:${pct}%;background:${full?'#ef4444':pct>=50?'#f59e0b':'#16a34a'};"></div>
+        </div>
+        ${full?'<div style="font-size:10px;color:#ef4444;margin-top:3px;">Phòng đã đủ người</div>':''}
+      </div>
+    `;
+  }).join('');
+}
+
+function addGuestToStay() {
+  const name    = document.getElementById('ag-name').value.trim();
+  const dob     = document.getElementById('ag-dob').value;
+  const docType = document.getElementById('ag-doctype').value;
+  const docNum  = document.getElementById('ag-docnum').value.trim();
+  const room    = document.getElementById('ag-room').value;
+  let ok = true;
+  [['ag-name','err-ag-name','Vui lòng nhập họ và tên',name],
+   ['ag-dob','err-ag-dob','Vui lòng chọn ngày sinh',dob],
+   ['ag-doctype','err-ag-doctype','Vui lòng chọn loại giấy tờ',docType],
+   ['ag-docnum','err-ag-docnum','Vui lòng nhập số giấy tờ',docNum],
+   ['ag-room','err-ag-room','Phải phân phòng trước khi lưu',room]
+  ].forEach(([f,e,m,v]) => {
+    const valid = !!v;
+    document.getElementById(e).textContent = m;
+    document.getElementById(e).classList.toggle('show', !valid);
+    document.getElementById(f).classList.toggle('error', !valid);
+    if (!valid) ok = false;
+  });
+  if (!ok) return;
+
+  // BR-10.1: capacity check (US-10)
+  const roomObj = STAY.rooms.find(r => r.no === room);
+  const cnt = guests.filter(g => g.room === room).length;
+  if (cnt >= roomObj.max) {
+    showToast(`Phòng ${room} đã đủ ${roomObj.max} người! (AC-10.1)`, 'error');
+    return;
+  }
+
+  guests.push({ id: Date.now(), name, dob, docType, docNumber: docNum, room });
+  clearAddGuestForm();
+  renderGuestsTab();
+  renderCapForAddGuest();
+  updateGuestDropdown();
+  showToast(`Đã thêm ${name} vào phòng ${room}`);
+  // Audit log (AC-12.2)
+  console.log('[AUDIT] GUEST_ADDED', { guestName: name, room, timestamp: new Date().toISOString() });
+}
+
+function clearAddGuestForm() {
+  ['ag-name','ag-dob','ag-doctype','ag-docnum','ag-room'].forEach(f => {
+    document.getElementById(f).value = '';
+    document.getElementById(f).classList.remove('error');
+    const err = document.getElementById('err-' + f);
+    if (err) err.classList.remove('show');
+  });
+}
+
+function openAddGuestScan() { document.getElementById('modal-scan-ag').classList.remove('hidden'); }
+
+function fillScanData() {
+  document.getElementById('ag-name').value    = 'Nguyễn Thị Bảo Châu';
+  document.getElementById('ag-dob').value     = '1998-07-14';
+  document.getElementById('ag-doctype').value = 'CCCD';
+  document.getElementById('ag-docnum').value  = '079198012345';
+  document.getElementById('modal-scan-ag').classList.add('hidden');
+  showToast('Đã điền dữ liệu từ quét CCCD');
+}
+
+// ── Tab 3: Transfer (US-13) ────────────────────────────────
+function updateGuestDropdown() {
+  document.getElementById('tr-guest').innerHTML =
+    '<option value="">— Chọn khách cần chuyển —</option>' +
+    guests.map(g => `<option value="${g.id}">${g.name} (Phòng ${g.room})</option>`).join('');
+}
+
+function onTransferGuestChange() {
+  const id = parseInt(document.getElementById('tr-guest').value);
+  const g  = guests.find(x => x.id === id);
+  const div = document.getElementById('tr-from-room-display');
+  if (g) {
+    div.style.display = 'block';
+    document.getElementById('tr-from-room').textContent = g.room;
+  } else {
+    div.style.display = 'none';
+  }
+}
+
+function prefillTransfer(guestId) {
+  switchTab('transfer');
+  updateGuestDropdown();
+  document.getElementById('tr-guest').value = guestId;
+  onTransferGuestChange();
+}
+
+function submitTransfer() {
+  const id     = parseInt(document.getElementById('tr-guest').value);
+  const toRoom = document.getElementById('tr-to-room').value;
+  const reason = document.getElementById('tr-reason').value.trim();
+  if (!id) { showToast('Vui lòng chọn khách', 'error'); return; }
+  if (!toRoom) {
+    document.getElementById('err-tr-room').classList.add('show');
+    document.getElementById('tr-to-room').classList.add('error');
+    return;
+  }
+  const g = guests.find(x => x.id === id);
+  if (g.room === toRoom) { showToast('Phòng đích trùng phòng hiện tại', 'error'); return; }
+
+  // Capacity check (US-10, AC-13.1)
+  const roomObj = STAY.rooms.find(r => r.no === toRoom);
+  if (roomObj) {
+    const cnt = guests.filter(x => x.room === toRoom && x.id !== id).length;
+    if (cnt >= roomObj.max) {
+      showToast(`Phòng ${toRoom} đã đủ ${roomObj.max} người!`, 'error'); return;
+    }
+  }
+
+  const fromRoom = g.room;
+  g.room = toRoom;
+  transferHistory.unshift({
+    guestName: g.name, fromRoom, toRoom,
+    reason: reason || 'Không có lý do',
+    changedAt: new Date().toLocaleString('vi-VN'),
+    changedBy: 'Nguyễn Văn An'
+  });
+
+  renderGuestsTab();
+  renderTransferHistory();
+  updateGuestDropdown();
+  document.getElementById('tr-guest').value = '';
+  document.getElementById('tr-to-room').value = '';
+  document.getElementById('tr-reason').value = '';
+  document.getElementById('tr-from-room-display').style.display = 'none';
+  document.getElementById('err-tr-room').classList.remove('show');
+  document.getElementById('tr-to-room').classList.remove('error');
+  showToast(`Đã chuyển ${g.name}: ${fromRoom} → ${toRoom}`);
+}
+
+function renderTransferHistory() {
+  const el = document.getElementById('transfer-history');
+  if (!transferHistory.length) {
+    el.innerHTML = '<div class="empty-state" style="padding:32px 16px;"><i class="fa-solid fa-right-left" style="font-size:28px;"></i><p>Chưa có lịch sử chuyển phòng</p></div>';
+    return;
+  }
+  el.innerHTML = '<div class="transfer-timeline">' + transferHistory.map(t => `
+    <div class="transfer-item">
+      <div class="transfer-dot"><i class="fa-solid fa-right-left" style="font-size:11px;"></i></div>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;color:#1e293b;margin-bottom:3px;">${t.guestName}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+          <span style="background:#fee2e2;color:#b91c1c;padding:1px 7px;border-radius:4px;font-size:12px;font-weight:700;">${t.fromRoom}</span>
+          <i class="fa-solid fa-arrow-right" style="color:#94a3b8;font-size:11px;"></i>
+          <span style="background:#dcfce7;color:#16a34a;padding:1px 7px;border-radius:4px;font-size:12px;font-weight:700;">${t.toRoom}</span>
+        </div>
+        <div style="font-size:11px;color:#64748b;">${t.reason} · ${t.changedAt} · bởi ${t.changedBy}</div>
+      </div>
+    </div>
+  `).join('') + '</div>';
+}
+
+// ── Tab 4: Services (US-14) ────────────────────────────────
+function renderServicesTab() {
+  const list = document.getElementById('service-list');
+  document.getElementById('badge-services').textContent = services.filter(s=>!s.isPaid).length;
+
+  if (!services.length) {
+    list.innerHTML = '<div class="empty-state" style="padding:28px;"><i class="fa-solid fa-concierge-bell" style="font-size:28px;"></i><p>Chưa có dịch vụ nào</p></div>';
+  } else {
+    list.innerHTML = services.map(s => `
+      <div class="service-row ${s.isPaid ? 'paid' : ''}">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:600;color:#1e293b;">${s.name}</div>
+          <div style="font-size:11px;color:#64748b;">${s.qty} × ${s.unitPrice.toLocaleString('vi-VN')}₫
+            ${s.room ? `· Phòng ${s.room}` : '· Toàn đoàn'}
+            · ${s.createdAt}
+          </div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-size:14px;font-weight:700;color:#1e3a5f;">${(s.qty*s.unitPrice).toLocaleString('vi-VN')}₫</div>
+          ${s.isPaid
+            ? '<span class="badge badge-paid" style="font-size:10px;">Đã thanh toán</span>'
+            : `<button onclick="deleteService(${s.id})" class="btn btn-ghost btn-sm" style="padding:3px 8px;font-size:11px;">
+                 <i class="fa-solid fa-trash" style="color:#ef4444;"></i>
+               </button>`
+          }
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Summary
+  const unpaid = services.filter(s => !s.isPaid);
+  const paid   = services.filter(s => s.isPaid);
+  const unpaidTotal = unpaid.reduce((s,x) => s + x.qty*x.unitPrice, 0);
+  const paidTotal   = paid.reduce((s,x)   => s + x.qty*x.unitPrice, 0);
+
+  document.getElementById('service-total-display').textContent = unpaidTotal.toLocaleString('vi-VN') + '₫';
+  document.getElementById('svc-grand-total').textContent = unpaidTotal.toLocaleString('vi-VN') + '₫';
+  document.getElementById('service-summary-rows').innerHTML = `
+    <div style="display:flex;justify-content:space-between;color:#64748b;">
+      <span>Chưa thanh toán (${unpaid.length} dịch vụ)</span>
+      <span style="font-weight:600;color:#1e293b;">${unpaidTotal.toLocaleString('vi-VN')}₫</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;color:#64748b;">
+      <span>Đã thanh toán (${paid.length} dịch vụ)</span>
+      <span style="font-weight:600;color:#16a34a;">${paidTotal.toLocaleString('vi-VN')}₫</span>
+    </div>
+  `;
+
+  // Sync room options
+  document.getElementById('svc-room').innerHTML =
+    '<option value="">— Toàn đoàn —</option>' +
+    STAY.rooms.map(r => `<option value="${r.no}">Phòng ${r.no}</option>`).join('');
+}
+
+function addService() {
+  const name  = document.getElementById('svc-name').value.trim();
+  const qty   = parseInt(document.getElementById('svc-qty').value) || 1;
+  const price = parseInt(document.getElementById('svc-price').value);
+  const room  = document.getElementById('svc-room').value;
+  let ok = true;
+  if (!name)  { document.getElementById('err-svc-name').classList.add('show');  ok=false; }
+  else          document.getElementById('err-svc-name').classList.remove('show');
+  if (!price) { document.getElementById('err-svc-price').classList.add('show'); ok=false; }
+  else          document.getElementById('err-svc-price').classList.remove('show');
+  if (!ok) return;
+
+  const now = new Date();
+  services.push({
+    id: Date.now(), name, qty, unitPrice: price, room, isPaid: false,
+    createdAt: `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+  });
+  document.getElementById('svc-name').value  = '';
+  document.getElementById('svc-qty').value   = '1';
+  document.getElementById('svc-price').value = '';
+  document.getElementById('svc-room').value  = '';
+  renderServicesTab();
+  showToast(`Đã thêm dịch vụ: ${name}`);
+}
+
+function deleteService(id) {
+  const s = services.find(x => x.id === id);
+  if (s?.isPaid) { showToast('Không thể xóa dịch vụ đã thanh toán (AC-14.3)', 'error'); return; }
+  services = services.filter(x => x.id !== id);
+  renderServicesTab();
+  showToast('Đã xóa dịch vụ');
+}
+
+// ── Utils ──────────────────────────────────────────────────
+function fmtD(s) { return s ? new Date(s).toLocaleDateString('vi-VN') : '—'; }
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  const i = document.getElementById('toast-icon');
+  document.getElementById('toast-msg').textContent = msg;
+  i.className = type==='error' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-check';
+  i.style.color = type==='error' ? '#ef4444' : '#22c55e';
+  t.style.display = 'flex';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display='none', 3000);
+}
+
+// Init transfer dropdown
+document.addEventListener('DOMContentLoaded', () => updateGuestDropdown());
+
+const s2 = document.createElement('style');
+s2.textContent = `
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes scanAnim { 0%,100%{top:20%;} 50%{top:80%;} }
+  .cap-bar { height:4px; border-radius:99px; background:#e2e8f0; overflow:hidden; }
+  .cap-fill { height:100%; border-radius:99px; transition:width .3s; }
+`;
+document.head.appendChild(s2);
+</script>
+</body>
+</html>
